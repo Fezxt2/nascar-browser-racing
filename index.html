@@ -28,15 +28,15 @@ const island=new THREE.Mesh(new THREE.CircleGeometry(1,96),new THREE.MeshStandar
 function line(A,B,c){let p=[];for(let i=0;i<=240;i++){let t=i/240*Math.PI*2;p.push(new THREE.Vector3(A*Math.cos(t),.14,B*Math.sin(t)))}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:c})))}line(cfg.a,cfg.b,0xffffff);line(cfg.ia,cfg.ib,0xffffff);
 // Start/finish stripe and five-light starting gantry.
 const startZ=-(cfg.b-17);
-for(let ix=0;ix<12;ix++)for(let iz=0;iz<2;iz++){
- const tile=new THREE.Mesh(new THREE.BoxGeometry(2.2,.09,2.2),new THREE.MeshBasicMaterial({color:(ix+iz)%2?0x111111:0xffffff}));
- tile.position.set(-13.2+ix*2.4,.18,startZ-1.1+iz*2.2);scene.add(tile);
+for(let iz=0;iz<12;iz++)for(let ix=0;ix<2;ix++){
+ const tile=new THREE.Mesh(new THREE.BoxGeometry(2.2,.09,2.2),new THREE.MeshBasicMaterial({color:(iz+ix)%2?0x111111:0xffffff}));
+ tile.position.set(-1.1+ix*2.2,.18,startZ-13.2+iz*2.4);scene.add(tile);
 }
 const gantry=new THREE.Group(),poleMat=new THREE.MeshStandardMaterial({color:0x202832,metalness:.6,roughness:.4});
-const beam=new THREE.Mesh(new THREE.BoxGeometry(27,.65,.8),poleMat);beam.position.y=9;gantry.add(beam);
-for(const x of [-12,12]){const pole=new THREE.Mesh(new THREE.BoxGeometry(.65,9,.65),poleMat);pole.position.set(x,4.5,0);gantry.add(pole)}
+const beam=new THREE.Mesh(new THREE.BoxGeometry(.8,.65,27),poleMat);beam.position.y=9;gantry.add(beam);
+for(const z of [-12,12]){const pole=new THREE.Mesh(new THREE.BoxGeometry(.65,9,.65),poleMat);pole.position.set(0,4.5,z);gantry.add(pole)}
 const startLamps=[];
-for(let i=0;i<5;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),new THREE.MeshBasicMaterial({color:0x350000}));lamp.position.set(-8+i*4,7.8,0);gantry.add(lamp);startLamps.push(lamp)}
+for(let i=0;i<5;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),new THREE.MeshBasicMaterial({color:0x350000}));lamp.position.set(0,7.8,-8+i*4);gantry.add(lamp);startLamps.push(lamp)}
 gantry.position.set(0,0,startZ-7);scene.add(gantry);
 function setStartLights(stage){startLamps.forEach((lamp,i)=>lamp.material.color.setHex(stage==='green'?0x19ff58:i<stage?0xff1717:0x350000))}setStartLights(0);
 // Pit lane outside the back straight
