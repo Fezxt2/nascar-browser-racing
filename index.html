@@ -49,6 +49,7 @@ function applyMap(){
  scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);
  scene.fog.near=rbr?650:500;scene.fog.far=rbr?1900:1400;
  sun.intensity=night?0.55:2;sun.color.setHex(night?0x9bbcff:0xffffff);hemisphere.intensity=night?0.35:2;
+ renderer.shadowMap.enabled=!rbr;sun.castShadow=!rbr;
  if(typeof daytonaCourseGroup!=='undefined')daytonaCourseGroup.visible=!rbr;
  if(typeof stadiumModel!=='undefined')stadiumModel.visible=!rbr;
  if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
@@ -335,22 +336,22 @@ async function loadRedBullModel(){
    const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
    const gltf=await new Promise((resolve,reject)=>{
     const loader=new GLTFLoader();
-    loader.load('https://github.com/Fezxt2/nascar-browser-racing/releases/download/rbr-model-v1/redbull_ring_2025_layout.1.glb',resolve,event=>{
+    loader.load('./assets/redbull-ring-2025-layout.glb',resolve,event=>{
      if(event.total){const pct=Math.round(event.loaded/event.total*100);$('modelHint').textContent='กำลังโหลดโมเดล Red Bull Ring 3D · '+pct+'%'}
     },reject);
    });
    const scale=Number(rbrRouteData.scale)||.72,origin=rbrRouteData.origin||[0,0,0];
    redBullModelRoot.scale.setScalar(scale);
    redBullModelRoot.position.set(-origin[0]*scale,-origin[1]*scale,-origin[2]*scale);
-   gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true}});
+   gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false}});
    redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);
    redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
    $('modelHint').textContent='โหลดโมเดล 3D ต้นฉบับสำเร็จ';
    return true;
   }catch(error){
    console.error('Red Bull Ring GLB load failed',error);
-   redBullModelState='error';
-   $('modelHint').textContent='ไม่พบไฟล์ assets/redbull-ring-2025-layout.glb · ต้องเพิ่มไฟล์โมเดลใน Repository';
+   redBullModelState='error';redBullModelPromise=null;
+   $('modelHint').textContent='โหลดโมเดลไม่สำเร็จ · ตรวจสอบว่าไฟล์ GLB ถูกเผยแพร่ใน assets แล้วและลองใหม่';
    $('pitStatus').textContent='RED BULL MODEL FILE MISSING';
    return false;
   }
@@ -422,14 +423,14 @@ function pos(c){
 }
 const keys={};let pitRequested=false;addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='p'&&go&&!raceOver&&!keys.p&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';}keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='p')keys.e=false});
 function hold(id,k){let b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))}hold('gas','w');hold('brake','s');hold('left','a');hold('right','d');hold('pit','e');
-let paused=false,go=false,cd=3,cdt=0,goDisplayTimer=0,clock=0,lastFrame=performance.now(),raceStarted=false,raceOver=false,brakeSoundCooldown=0;
+let paused=false,go=false,cd=3,cdt=0,countdownStartedAt=performance.now(),goDisplayUntil=0,clock=0,lastFrame=performance.now(),raceStarted=false,raceOver=false,brakeSoundCooldown=0;
 let audioCtx=null,engineOsc=null,engineGain=null,engineFilter=null;
 function effect(freq=120,duration=.16,type='square',volume=.055){if(!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.55),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch(e){}}
 function startEngineAudio(){try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineFilter=audioCtx.createBiquadFilter();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineFilter.type='lowpass';engineFilter.frequency.value=180;engineGain.gain.value=0.0001;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start()}audioCtx.resume()}catch(e){console.warn('Audio unavailable',e)}}
 const START_ANGLE=Math.PI*1.5;function crossedStart(prevAngle,nextAngle){return Math.floor((nextAngle-START_ANGLE)/(Math.PI*2))>Math.floor((prevAngle-START_ANGLE)/(Math.PI*2))}function norm(a){return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2)}function time(t){if(!isFinite(t))return '--:--.---';return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(3).padStart(6,'0')}
 function raceProgress(c){return selectedMap==='redbull'?rbrRaceProgress(c):c.lap+norm(c.ang-START_ANGLE)/(Math.PI*2)}
-function reset(){pitRequested=false;raceOver=false;paused=false;goDisplayTimer=0;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});if(selectedMap==='redbull'){player.routeProgress=-.008;player.lane=0;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.lane=i%2===0?-1.1:1.1;r.laneTarget=r.lane;r.pitProgress=0})}else{player.routeProgress=-.008;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.pitProgress=0})}
- Object.keys(keys).forEach(k=>keys[k]=false);pos(player);rivals.forEach(pos);clock=0;go=false;cd=3;cdt=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
+function reset(){pitRequested=false;raceOver=false;paused=false;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});if(selectedMap==='redbull'){player.routeProgress=-.008;player.lane=0;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.lane=i%2===0?-1.1:1.1;r.laneTarget=r.lane;r.pitProgress=0})}else{player.routeProgress=-.008;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.pitProgress=0})}
+ Object.keys(keys).forEach(k=>keys[k]=false);pos(player);rivals.forEach(pos);clock=0;go=false;cd=3;cdt=0;countdownStartedAt=performance.now();goDisplayUntil=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
 function finishRace(){if(raceOver)return;raceOver=true;go=false;paused=true;const standings=[{name:'YOU · #24',...{lap:player.lap,progress:raceProgress(player)},isPlayer:true},...rivals.map((r,i)=>({name:'AI · #'+(3+i*4),lap:r.lap,progress:raceProgress(r),isPlayer:false}))].sort((a,b)=>b.progress-a.progress);const place=standings.findIndex(x=>x.isPlayer)+1;$('resultOverlay').classList.remove('hide');$('resultOverlay').innerHTML=`<div class="panel"><h2>RACE FINISHED</h2><p style="font-size:20px;font-weight:900;color:#ffd36b">${place===1?'🏆 1ST PLACE':'FINISH · P'+place+'/8'}</p><p>RACE TIME <b>${time(clock)}</b><br>BEST LAP <b>${time(player.best)}</b></p><div style="text-align:left;font-size:12px;line-height:2;margin:12px 0">${standings.map((x,i)=>`<div>${i+1}. ${x.name}${x.isPlayer?' · YOU':''}</div>`).join('')}</div><button id="resultRestart">RACE AGAIN</button><button id="resultToMenu" style="background:#182b3c">MAIN MENU</button></div>`;$('resultRestart').onclick=()=>{reset();raceStarted=true;paused=false;$('resultOverlay').classList.add('hide')};$('resultToMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('resultOverlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0}}
 
 let hudUpdateTimer=0,hudPositionTimer=0,lastHudPosition='';
@@ -595,9 +596,12 @@ function updateRivalsAndCollisions(dt){
 }
 
 const cameraForward=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraLook=new THREE.Vector3(),cameraOffset=new THREE.Vector3(0,13,0),lookOffset=new THREE.Vector3(0,2,0);
-function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(goDisplayTimer>0){goDisplayTimer=Math.max(0,goDisplayTimer-dt);if(goDisplayTimer===0){$('count').classList.add('hide');setStartLights(0)}}if(!go&&raceStarted){cdt+=dt;if(cdt>=1){cdt=0;cd--;$('count').textContent=cd>0?cd:cd===0?'GO!':'';setStartLights(cd>0?3-cd:cd===0?'green':0);if(cd===0){go=true;goDisplayTimer=.8;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){clock+=dt;tick(dt)}if(selectedMap==='redbull'){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){const elapsed=Math.max(0,(now-countdownStartedAt)/1000),nextCount=Math.max(0,3-Math.floor(elapsed));if(nextCount!==cd){cd=nextCount;$('count').textContent=cd>0?String(cd):'GO!';setStartLights(cd>0?3-cd:'green');if(cd===0){go=true;goDisplayUntil=now+800;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){if(goDisplayUntil>0&&now>=goDisplayUntil){goDisplayUntil=0;$('count').classList.add('hide');setStartLights(0)}clock+=dt;tick(dt)}if(selectedMap==='redbull'){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
  else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){engineOsc.frequency.setTargetAtTime(48+player.speed*1.35,audioCtx.currentTime,.08);engineFilter.frequency.setTargetAtTime(130+player.speed*5,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(raceStarted&&!paused&&!raceOver&&!player.pitMode?0.035+player.speed/4000:0.0001,audioCtx.currentTime,.12)}renderer.render(scene,camera)}
+if(new URLSearchParams(location.search).get('test')==='1'){
+ window.__NBR_TEST__=()=>({raceStarted,go,modelState:redBullModelState,speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap});
+}
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
 $('mapSelect').onchange=async e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='redbull'){const ready=await loadRedBullModel();if(ready){applyMap();pos(player);rivals.forEach(pos)}}};
