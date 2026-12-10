@@ -35,7 +35,7 @@ try {
     }
   });
 
-  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://127.0.0.1:4173/?test=1', { waitUntil: 'domcontentloaded' });
   await page.selectOption('#mapSelect', 'redbull');
 
   await page.waitForFunction(
@@ -91,12 +91,19 @@ try {
     throw new Error('Player speed stayed at zero while accelerating');
   }
 
+  const laneBeforeSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.down('a');
   await page.waitForTimeout(800);
   await page.keyboard.up('a');
+  const laneAfterSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
+  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterSteering !== 'number' ||
+      Math.abs(laneAfterSteering - laneBeforeSteering) < 0.02) {
+    throw new Error('Steering did not change the player lane: before=' + laneBeforeSteering + ', after=' + laneAfterSteering);
+  }
 
   const diagnostics = await page.evaluate(() => ({
+    testState: window.__NBR_TEST__?.(),
     lap: document.querySelector('#lap')?.textContent,
     position: document.querySelector('#pos')?.textContent,
     currentTime: document.querySelector('#currentTime')?.textContent,
