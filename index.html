@@ -43,10 +43,11 @@ function buildDaytonaStadium() {
     new THREE.CircleGeometry(1, 64),
     new THREE.MeshStandardMaterial({ color: 0x1e6b94, roughness: 0.2, metalness: 0.3 })
   );
-  // Keep the lake well inside the infield so it cannot overlap the racing surface.
-  lake.scale.set(155, 78, 1);
+  // Keep the lake compact and centered in the infield. The infield is an
+  // ellipse (cfg.ia x cfg.ib), so avoid pushing the water toward either end.
+  lake.scale.set(82, 38, 1);
   lake.rotation.x = -Math.PI / 2;
-  lake.position.set(0, 0.06, 45);
+  lake.position.set(0, 0.06, 0);
   stadium.add(lake);
 
   // 2. อาคารโรงรถ Infield Garages
