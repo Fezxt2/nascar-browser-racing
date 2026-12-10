@@ -14,7 +14,7 @@
 <div class="hud"><div><div class="speed"><span id="speed">000</span><small> KM/H</small></div></div><div class="times">TIME <b id="currentTime">00:00.000</b><br>BEST <b id="best">--:--.---</b><br>LAST <b id="last">--:--.---</b></div></div>
 <div class="damageBox">DAMAGE <b id="damageText">0%</b><div class="damageTrack"><div class="damageFill" id="damageFill"></div></div><div class="pitStatus" id="pitStatus">P = ENTER PIT</div></div><div class="help">W / ↑ GAS<br>A / D OR ← → STEER<br>S / ↓ BRAKE<br>P = ENTER PIT</div>
 <div class="touch"><div><button id="left">◀</button><button id="right">▶</button></div><div><button id="brake">BRAKE</button><button id="gas">GAS</button><button id="pit" style="background:#a66b19">PIT</button></div></div>
-<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option><option value="redbull">RED BULL RING · 2025</option></select><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><p class="hint">Red Bull Ring route traced from the supplied 2025 model · Track credit: Tyler_Dave (Sketchfab), CC BY.</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
+<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option><option value="redbull">RED BULL RING · 2025</option></select><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><p class="hint">3D model by Tyler_Dave (Sketchfab), CC BY.</p><p class="hint" id="modelHint">เลือก Red Bull Ring เพื่อโหลดโมเดลสนาม 3D ต้นฉบับ</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
 <script type="module">
 import * as THREE from 'three';
 const rbrRouteResponse=await fetch('./assets/redbull-ring-route.json');
@@ -52,7 +52,7 @@ function applyMap(){
  if(typeof daytonaCourseGroup!=='undefined')daytonaCourseGroup.visible=!rbr;
  if(typeof stadiumModel!=='undefined')stadiumModel.visible=!rbr;
  if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
- if(typeof redBullGroup!=='undefined')redBullGroup.visible=rbr;
+ if(typeof redBullGroup!=='undefined')redBullGroup.visible=rbr&&redBullModelState==='loaded';
  if(typeof player!=='undefined'){const scale=rbr?0.84:1;player.mesh.scale.setScalar(scale);rivals.forEach(r=>r.mesh.scale.setScalar(scale))}
  const label=$('mapLabel');if(label)label.textContent=rbr?'RED BULL RING · 2025 · CAR #24':night?'DAYTONA OVAL · NIGHT · CAR #24':'DAYTONA OVAL · DAY · CAR #24';
 }
@@ -324,8 +324,40 @@ const pitRoad=new THREE.Mesh(new THREE.PlaneGeometry(160,13),new THREE.MeshStand
 for(let x=-72;x<=72;x+=12){let mark=new THREE.Mesh(new THREE.BoxGeometry(.35,.08,10),new THREE.MeshBasicMaterial({color:0xe9e9e9}));mark.position.set(x,.16,-158);daytonaCourseGroup.add(mark)}
 
 const redBullGroup=new THREE.Group();redBullGroup.name='Red_Bull_Ring_2025';scene.add(redBullGroup);
-const rbrGround=new THREE.Mesh(new THREE.PlaneGeometry(1800,1400),new THREE.MeshStandardMaterial({color:0x477447,roughness:1}));rbrGround.rotation.x=-Math.PI/2;rbrGround.position.y=-.5;rbrGround.receiveShadow=true;redBullGroup.add(rbrGround);
-const rbrRoadMaterial=new THREE.MeshStandardMaterial({color:0x34383d,roughness:.96,metalness:.02,side:THREE.DoubleSide}),rbrPitMaterial=new THREE.MeshStandardMaterial({color:0x292f35,roughness:1,side:THREE.DoubleSide}),rbrEdgeMaterial=new THREE.LineBasicMaterial({color:0xf2f2ed});
+const redBullModelRoot=new THREE.Group();redBullGroup.add(redBullModelRoot);
+let redBullModelState='idle',redBullModelPromise=null;
+async function loadRedBullModel(){
+ if(redBullModelState==='loaded')return true;
+ if(redBullModelPromise)return redBullModelPromise;
+ redBullModelState='loading';$('modelHint').textContent='กำลังโหลดโมเดลสนาม 3D ต้นฉบับ...';
+ redBullModelPromise=(async()=>{
+  try{
+   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+   const gltf=await new Promise((resolve,reject)=>{
+    const loader=new GLTFLoader();
+    loader.load('https://github.com/Fezxt2/nascar-browser-racing/releases/download/rbr-model-v1/redbull_ring_2025_layout.1.glb',resolve,event=>{
+     if(event.total){const pct=Math.round(event.loaded/event.total*100);$('modelHint').textContent='กำลังโหลดโมเดล Red Bull Ring 3D · '+pct+'%'}
+    },reject);
+   });
+   const scale=Number(rbrRouteData.scale)||.72,origin=rbrRouteData.origin||[0,0,0];
+   redBullModelRoot.scale.setScalar(scale);
+   redBullModelRoot.position.set(-origin[0]*scale,-origin[1]*scale,-origin[2]*scale);
+   gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true}});
+   redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);
+   redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
+   $('modelHint').textContent='โหลดโมเดล 3D ต้นฉบับสำเร็จ';
+   return true;
+  }catch(error){
+   console.error('Red Bull Ring GLB load failed',error);
+   redBullModelState='error';
+   $('modelHint').textContent='ไม่พบไฟล์ assets/redbull-ring-2025-layout.glb · ต้องเพิ่มไฟล์โมเดลใน Repository';
+   $('pitStatus').textContent='RED BULL MODEL FILE MISSING';
+   return false;
+  }
+ })();
+ return redBullModelPromise;
+}
+const rbrPitMaterial=new THREE.MeshStandardMaterial({color:0x292f35,roughness:1,side:THREE.DoubleSide});
 function rbrTrackPosition(u,lane=0){const w=((u%1)+1)%1,p=rbrCurve.getPointAt(w),t=rbrCurve.getTangentAt(w).setY(0).normalize();return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane)}
 function rbrTrackTangent(u){return rbrCurve.getTangentAt(((u%1)+1)%1).setY(0).normalize()}
 function addTrackRibbon(parent,curve,width,segments,material){
@@ -333,22 +365,20 @@ function addTrackRibbon(parent,curve,width,segments,material){
  for(let i=0;i<=segments;i++){const p=curve.getPointAt(i/segments),t=curve.getTangentAt(i/segments).setY(0).normalize(),side=new THREE.Vector3(-t.z,0,t.x),left=p.clone().addScaledVector(side,width/2),right=p.clone().addScaledVector(side,-width/2);left.y+=.12;right.y+=.12;positions.push(left.x,left.y,left.z,right.x,right.y,right.z);if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,c,b,b,c,d)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();const mesh=new THREE.Mesh(g,material);mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
-function addRbrEdgeLine(curve,lane){const positions=[];for(let i=0;i<=800;i++){const p=curve.getPointAt(i/800),t=curve.getTangentAt(i/800).setY(0).normalize();p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane);p.y+=.2;positions.push(p.x,p.y,p.z)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));redBullGroup.add(new THREE.Line(g,rbrEdgeMaterial))}
-function makeOffsetBarrier(lane){const pts=[];for(let i=0;i<600;i++){const p=rbrTrackPosition(i/600,lane);p.y+=.8;pts.push(p)}const c=new THREE.CatmullRomCurve3(pts,true,'centripetal',.5);redBullGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c,900,.22,6,true),new THREE.MeshStandardMaterial({color:0xbcc4ca,metalness:.45,roughness:.55})))}
-addTrackRibbon(redBullGroup,rbrCurve,9.6,1800,rbrRoadMaterial);addRbrEdgeLine(rbrCurve,4.55);addRbrEdgeLine(rbrCurve,-4.55);makeOffsetBarrier(5.55);makeOffsetBarrier(-5.55);
+// Keep only a separate, lightweight pit-lane connector; the main road, terrain,
+// buildings, grandstands and scenery come from the supplied GLB model.
 const pitCurvePoints=[.94,.96,.985,1.015,1.04,1.06].map((u,i)=>rbrTrackPosition(u,[0,6.2,9.8,9.8,6.2,0][i]));
-const rbrPitCurve=new THREE.CatmullRomCurve3(pitCurvePoints,false,'centripetal',.5);rbrPitCurve.arcLengthDivisions=600;rbrPitCurve.updateArcLengths();const rbrPitLength=rbrPitCurve.getLength();addTrackRibbon(redBullGroup,rbrPitCurve,7.8,420,rbrPitMaterial);
-const pitEdgeMat=new THREE.LineBasicMaterial({color:0xe7c55f});
-for(const sign of [-1,1]){const pp=[];for(let i=0;i<=240;i++){const p=rbrPitCurve.getPointAt(i/240),t=rbrPitCurve.getTangentAt(i/240).setY(0).normalize();p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),sign*3.65);p.y+=.22;pp.push(p.x,p.y,p.z)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));redBullGroup.add(new THREE.Line(g,pitEdgeMat))}
-const pitBoxPoint=rbrPitCurve.getPointAt(.53),pitBox=new THREE.Mesh(new THREE.BoxGeometry(24,.18,9),new THREE.MeshStandardMaterial({color:0x777d82,roughness:.8}));pitBox.position.set(pitBoxPoint.x,pitBoxPoint.y+.2,pitBoxPoint.z);pitBox.rotation.y=Math.atan2(rbrPitCurve.getTangentAt(.53).x,rbrPitCurve.getTangentAt(.53).z);redBullGroup.add(pitBox);
-const pitGarage=new THREE.Mesh(new THREE.BoxGeometry(34,7,10),new THREE.MeshStandardMaterial({color:0xd3d8dc,roughness:.7}));pitGarage.position.set(pitBoxPoint.x,pitBoxPoint.y+3.7,pitBoxPoint.z+14);redBullGroup.add(pitGarage);
+const rbrPitCurve=new THREE.CatmullRomCurve3(pitCurvePoints,false,'centripetal',.5);rbrPitCurve.arcLengthDivisions=600;rbrPitCurve.updateArcLengths();
+const rbrPitLength=rbrPitCurve.getLength();addTrackRibbon(redBullGroup,rbrPitCurve,7.8,420,rbrPitMaterial);
+const pitBoxPoint=rbrPitCurve.getPointAt(.53),pitBox=new THREE.Mesh(new THREE.BoxGeometry(24,.18,9),new THREE.MeshStandardMaterial({color:0x777d82,roughness:.8}));
+pitBox.position.set(pitBoxPoint.x,pitBoxPoint.y+.2,pitBoxPoint.z);pitBox.rotation.y=Math.atan2(rbrPitCurve.getTangentAt(.53).x,rbrPitCurve.getTangentAt(.53).z);redBullGroup.add(pitBox);
 const rbrStart=rbrCurve.getPointAt(0),rbrStartTangent=rbrCurve.getTangentAt(0).setY(0).normalize(),rbrStartYaw=Math.atan2(rbrStartTangent.x,rbrStartTangent.z);
-const rbrStripe=new THREE.Mesh(new THREE.BoxGeometry(9.4,.14,1.6),new THREE.MeshStandardMaterial({color:0xf4f4f0,roughness:.8}));rbrStripe.position.set(rbrStart.x,rbrStart.y+.26,rbrStart.z);rbrStripe.rotation.y=rbrStartYaw;redBullGroup.add(rbrStripe);
-const rbrGantry=new THREE.Group(),rbrGantryMat=new THREE.MeshStandardMaterial({color:0x202832,metalness:.5,roughness:.45}),rbrBeam=new THREE.Mesh(new THREE.BoxGeometry(13,.8,.8),rbrGantryMat);rbrBeam.position.y=8;rbrGantry.add(rbrBeam);
+const rbrStripe=new THREE.Mesh(new THREE.BoxGeometry(9.4,.14,1.6),new THREE.MeshStandardMaterial({color:0xf4f4f0,roughness:.8}));
+rbrStripe.position.set(rbrStart.x,rbrStart.y+.26,rbrStart.z);rbrStripe.rotation.y=rbrStartYaw;redBullGroup.add(rbrStripe);
+const rbrGantry=new THREE.Group(),rbrGantryMat=new THREE.MeshStandardMaterial({color:0x202832,metalness:.5,roughness:.45}),rbrBeam=new THREE.Mesh(new THREE.BoxGeometry(13,.8,.8),rbrGantryMat);
+rbrBeam.position.y=8;rbrGantry.add(rbrBeam);
 for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.7,8,.7),rbrGantryMat);post.position.set(side*6,4,0);rbrGantry.add(post)}
 rbrGantry.position.copy(rbrStart);rbrGantry.position.y+=.3;rbrGantry.rotation.y=rbrStartYaw;redBullGroup.add(rbrGantry);
-const hillMat=new THREE.MeshStandardMaterial({color:0x527b4d,roughness:1});
-for(const h of [[-520,0,-330,115,28,88],[510,0,-320,95,24,75],[-500,0,300,120,34,90],[500,0,320,110,30,80],[0,0,410,190,38,75],[0,0,-420,165,34,75]]){const hill=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),hillMat);hill.position.set(h[0],h[1]+h[4],h[2]);hill.scale.set(h[3],h[4],h[5]);hill.receiveShadow=true;redBullGroup.add(hill)}
 redBullGroup.visible=false;
 function rbrRaceProgress(c){return c.routeProgress}
 function advanceRbrLap(c,oldP,newP){if(Math.floor(newP)>Math.floor(oldP)){c.lap++;if(c===player){if(c.lap>=1){c.last=clock-c.lapStart;c.best=Math.min(c.best,c.last)}c.lapStart=clock;if(c.lap>=cfg.laps){finishRace();return true}}}return false}
@@ -569,9 +599,14 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)
  else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){engineOsc.frequency.setTargetAtTime(48+player.speed*1.35,audioCtx.currentTime,.08);engineFilter.frequency.setTargetAtTime(130+player.speed*5,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(raceStarted&&!paused&&!raceOver&&!player.pitMode?0.035+player.speed/4000:0.0001,audioCtx.currentTime,.12)}renderer.render(scene,camera)}
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
-$('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};$('mapSelect').onchange=e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='redbull'){pos(player);rivals.forEach(pos)}};
+$('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
+$('mapSelect').onchange=async e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='redbull'){const ready=await loadRedBullModel();if(ready){applyMap();pos(player);rivals.forEach(pos)}}};
 document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.onclick=()=>{selectedDifficulty=btn.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('selected',x===btn));$('difficultyHint').textContent=selectedDifficulty==='easy'?'รถขับช้าลง · ไม่มีดาเมจจากการชน · ไม่ต้องเข้า Pit':selectedDifficulty==='medium'?'ความเร็วปกติ · มีดาเมจและการซ่อมใน Pit':'AI ขับเร็วเท่ารถคุณ · เปลี่ยนไลน์และแซงอย่างดุดัน'});
 applyMap();
-$('startRace').onclick=()=>{startEngineAudio();raceStarted=true;reset();$('mainMenu').classList.add('hide')};let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก | มือถือ: GAS, BRAKE และปุ่มเลี้ยว':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
+$('startRace').onclick=async()=>{
+ startEngineAudio();
+ if(selectedMap==='redbull'&&!await loadRedBullModel())return;
+ raceStarted=true;reset();$('mainMenu').classList.add('hide');
+};let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก | มือถือ: GAS, BRAKE และปุ่มเลี้ยว':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
 addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false)});document.addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(keys).forEach(k=>keys[k]=false)});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
