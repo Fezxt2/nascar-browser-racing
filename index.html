@@ -10,13 +10,27 @@
 </head>
 <body>
 <div class="top"><div class="logo">NBR <span>RACING</span></div><div class="meta"><span id="lap">LAP 1/5</span><span id="pos">POS 1/8</span><button class="pause" id="pause">Ⅱ</button></div></div>
-<div class="label">DAYTONA OVAL · QUICK RACE · CAR #24</div><div class="count hide" id="count">3</div><div class="msg hide" id="msg">GET READY</div>
+<div class="label" id="mapLabel">DAYTONA OVAL · QUICK RACE · CAR #24</div><div class="count hide" id="count">3</div><div class="msg hide" id="msg">GET READY</div>
 <div class="hud"><div><div class="speed"><span id="speed">000</span><small> KM/H</small></div></div><div class="times">TIME <b id="currentTime">00:00.000</b><br>BEST <b id="best">--:--.---</b><br>LAST <b id="last">--:--.---</b></div></div>
 <div class="damageBox">DAMAGE <b id="damageText">0%</b><div class="damageTrack"><div class="damageFill" id="damageFill"></div></div><div class="pitStatus" id="pitStatus">P = ENTER PIT</div></div><div class="help">W / ↑ GAS<br>A / D OR ← → STEER<br>S / ↓ BRAKE<br>P = ENTER PIT</div>
 <div class="touch"><div><button id="left">◀</button><button id="right">▶</button></div><div><button id="brake">BRAKE</button><button id="gas">GAS</button><button id="pit" style="background:#a66b19">PIT</button></div></div>
-<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option></select><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
+<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option><option value="redbull">RED BULL RING · 2025</option></select><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><p class="hint">Red Bull Ring route traced from the supplied 2025 model · Track credit: Tyler_Dave (Sketchfab), CC BY.</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
 <script type="module">
 import * as THREE from 'three';
+const rbrRouteResponse=await fetch('./assets/redbull-ring-route.json');
+if(!rbrRouteResponse.ok)throw new Error('Could not load Red Bull Ring route data');
+const rbrRouteData=await rbrRouteResponse.json();
+function decodeRbrRoute(data){
+ const bytes=Uint8Array.from(atob(data.delta_i16_le_b64),c=>c.charCodeAt(0));
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const points=[];let x=0,y=0,z=0;
+ for(let o=0;o<bytes.length;o+=6){x+=view.getInt16(o,true);y+=view.getInt16(o+2,true);z+=view.getInt16(o+4,true);points.push(new THREE.Vector3(x*data.precision,y*data.precision,z*data.precision))}
+ if(points.length!==data.count)throw new Error('Red Bull Ring route point count mismatch');return points;
+}
+const RBR_CENTERLINE=decodeRbrRoute(rbrRouteData);
+const rbrCurve=new THREE.CatmullRomCurve3(RBR_CENTERLINE,true,'centripetal',.5);
+rbrCurve.arcLengthDivisions=2400;rbrCurve.updateArcLengths();
+const rbrTrackLength=rbrCurve.getLength();
 const $=id=>document.getElementById(id), scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5e0);scene.fog=new THREE.Fog(0x9bc5e0,500,1400);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,2000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
@@ -30,7 +44,18 @@ sun.shadow.bias = -0.00015;
 const cfg = { a: 340, b: 210, ia: 304, ib: 174, laps: 5, max: 96 };
 let selectedDifficulty='easy',selectedMap='day';
 const difficultySettings={easy:{playerMax:.68,aiMax:.72,noDamage:true},medium:{playerMax:1,aiMax:1,noDamage:false},hard:{playerMax:1,aiMax:1,noDamage:false}};
-function applyMap(){const night=selectedMap==='night';scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);sun.intensity = night ? 0.55 : 2;sun.color.setHex(night?0x9bbcff:0xffffff);hemisphere.intensity=night?0.35:2;}
+function applyMap(){
+ const night=selectedMap==='night',rbr=selectedMap==='redbull';
+ scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);
+ scene.fog.near=rbr?650:500;scene.fog.far=rbr?1900:1400;
+ sun.intensity=night?0.55:2;sun.color.setHex(night?0x9bbcff:0xffffff);hemisphere.intensity=night?0.35:2;
+ if(typeof daytonaCourseGroup!=='undefined')daytonaCourseGroup.visible=!rbr;
+ if(typeof stadiumModel!=='undefined')stadiumModel.visible=!rbr;
+ if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
+ if(typeof redBullGroup!=='undefined')redBullGroup.visible=rbr;
+ if(typeof player!=='undefined'){const scale=rbr?0.84:1;player.mesh.scale.setScalar(scale);rivals.forEach(r=>r.mesh.scale.setScalar(scale))}
+ const label=$('mapLabel');if(label)label.textContent=rbr?'RED BULL RING · 2025 · CAR #24':night?'DAYTONA OVAL · NIGHT · CAR #24':'DAYTONA OVAL · DAY · CAR #24';
+}
 
 function buildDaytonaStadium() {
   const stadium = new THREE.Group();
@@ -273,37 +298,98 @@ window.exportPitGLB = async () => {
 };
 
 window.exportStadiumGLB=async()=>{const { GLTFExporter } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js');const exporter=new GLTFExporter();exporter.parse(stadiumModel,glb=>{const blob=new Blob([glb],{type:'model/gltf-binary'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='daytona_oval_stadium.glb';a.click()},err=>console.error(err),{binary:true})};
+const daytonaCourseGroup=new THREE.Group();scene.add(daytonaCourseGroup);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshStandardMaterial({color:0x397447}));ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
-function oval(A,B,I,J,color,y){let s=new THREE.Shape();for(let i=0;i<=180;i++){let t=i/180*Math.PI*2,x=A*Math.cos(t),z=B*Math.sin(t);i?s.lineTo(x,z):s.moveTo(x,z)}let h=new THREE.Path();for(let i=0;i<=180;i++){let t=-i/180*Math.PI*2,x=I*Math.cos(t),z=J*Math.sin(t);i?h.lineTo(x,z):h.moveTo(x,z)}s.holes.push(h);let m=new THREE.Mesh(new THREE.ShapeGeometry(s,2),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1}));m.receiveShadow=true;m.rotation.x=-Math.PI/2;m.position.y=y;scene.add(m)}
+function oval(A,B,I,J,color,y){let s=new THREE.Shape();for(let i=0;i<=180;i++){let t=i/180*Math.PI*2,x=A*Math.cos(t),z=B*Math.sin(t);i?s.lineTo(x,z):s.moveTo(x,z)}let h=new THREE.Path();for(let i=0;i<=180;i++){let t=-i/180*Math.PI*2,x=I*Math.cos(t),z=J*Math.sin(t);i?h.lineTo(x,z):h.moveTo(x,z)}s.holes.push(h);let m=new THREE.Mesh(new THREE.ShapeGeometry(s,2),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1}));m.receiveShadow=true;m.rotation.x=-Math.PI/2;m.position.y=y;daytonaCourseGroup.add(m)}
 oval(cfg.a,cfg.b,cfg.ia,cfg.ib,0x4b5056,.02);
-const island=new THREE.Mesh(new THREE.CircleGeometry(1,96),new THREE.MeshStandardMaterial({color:0x367342}));island.scale.set(cfg.ia,1,cfg.ib);island.rotation.x=-Math.PI/2;island.position.y=.03;scene.add(island);
-function line(A,B,c){let p=[];for(let i=0;i<=240;i++){let t=i/240*Math.PI*2;p.push(new THREE.Vector3(A*Math.cos(t),.14,B*Math.sin(t)))}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:c})))}line(cfg.a,cfg.b,0xffffff);line(cfg.ia,cfg.ib,0xffffff);
+const island=new THREE.Mesh(new THREE.CircleGeometry(1,96),new THREE.MeshStandardMaterial({color:0x367342}));island.scale.set(cfg.ia,1,cfg.ib);island.rotation.x=-Math.PI/2;island.position.y=.03;daytonaCourseGroup.add(island);
+function line(A,B,c){let p=[];for(let i=0;i<=240;i++){let t=i/240*Math.PI*2;p.push(new THREE.Vector3(A*Math.cos(t),.14,B*Math.sin(t)))}daytonaCourseGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:c})))}line(cfg.a,cfg.b,0xffffff);line(cfg.ia,cfg.ib,0xffffff);
 // Start/finish stripe and five-light starting gantry.
 const startZ=-(cfg.b-17);
 for(let iz=0;iz<12;iz++)for(let ix=0;ix<2;ix++){
  const tile=new THREE.Mesh(new THREE.BoxGeometry(2.2,.09,2.2),new THREE.MeshBasicMaterial({color:(iz+ix)%2?0x111111:0xffffff}));
- tile.position.set(-1.1+ix*2.2,.18,startZ-13.2+iz*2.4);scene.add(tile);
+ tile.position.set(-1.1+ix*2.2,.18,startZ-13.2+iz*2.4);daytonaCourseGroup.add(tile);
 }
 const gantry=new THREE.Group(),poleMat=new THREE.MeshStandardMaterial({color:0x202832,metalness:.6,roughness:.4});
 const beam=new THREE.Mesh(new THREE.BoxGeometry(.8,.65,27),poleMat);beam.position.y=9;gantry.add(beam);
 for(const z of [-12,12]){const pole=new THREE.Mesh(new THREE.BoxGeometry(.65,9,.65),poleMat);pole.position.set(0,4.5,z);gantry.add(pole)}
 const startLamps=[];
 for(let i=0;i<5;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),new THREE.MeshBasicMaterial({color:0x350000}));lamp.position.set(0,7.8,-8+i*4);gantry.add(lamp);startLamps.push(lamp)}
-gantry.position.set(0,0,startZ-7);scene.add(gantry);
+gantry.position.set(0,0,startZ-7);daytonaCourseGroup.add(gantry);
 function setStartLights(stage){const redCount=stage==='green'?5:([0,1,3,5][stage]??0);startLamps.forEach((lamp,i)=>lamp.material.color.setHex(stage==='green'?0x19ff58:i<redCount?0xff1717:0x350000))}setStartLights(0);
 // Pit lane and a physical access road connecting it to the oval.
-const pitEntry=new THREE.Mesh(new THREE.PlaneGeometry(13,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitEntry.rotation.x=-Math.PI/2;pitEntry.position.set(0,0.09,-166.5);scene.add(pitEntry);
-for(let z=-172;z<=-160;z+=3){const edge=new THREE.Mesh(new THREE.BoxGeometry(12,.06,.22),new THREE.MeshBasicMaterial({color:0xf0d36b}));edge.position.set(0,.17,z);scene.add(edge)}
-const pitRoad=new THREE.Mesh(new THREE.PlaneGeometry(160,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitRoad.rotation.x=-Math.PI/2;pitRoad.position.set(0,0.08,-158);scene.add(pitRoad);
-for(let x=-72;x<=72;x+=12){let mark=new THREE.Mesh(new THREE.BoxGeometry(.35,.08,10),new THREE.MeshBasicMaterial({color:0xe9e9e9}));mark.position.set(x,.16,-158);scene.add(mark)}
+const pitEntry=new THREE.Mesh(new THREE.PlaneGeometry(13,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitEntry.rotation.x=-Math.PI/2;pitEntry.position.set(0,0.09,-166.5);daytonaCourseGroup.add(pitEntry);
+for(let z=-172;z<=-160;z+=3){const edge=new THREE.Mesh(new THREE.BoxGeometry(12,.06,.22),new THREE.MeshBasicMaterial({color:0xf0d36b}));edge.position.set(0,.17,z);daytonaCourseGroup.add(edge)}
+const pitRoad=new THREE.Mesh(new THREE.PlaneGeometry(160,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitRoad.rotation.x=-Math.PI/2;pitRoad.position.set(0,0.08,-158);daytonaCourseGroup.add(pitRoad);
+for(let x=-72;x<=72;x+=12){let mark=new THREE.Mesh(new THREE.BoxGeometry(.35,.08,10),new THREE.MeshBasicMaterial({color:0xe9e9e9}));mark.position.set(x,.16,-158);daytonaCourseGroup.add(mark)}
+
+const redBullGroup=new THREE.Group();redBullGroup.name='Red_Bull_Ring_2025';scene.add(redBullGroup);
+const rbrGround=new THREE.Mesh(new THREE.PlaneGeometry(1800,1400),new THREE.MeshStandardMaterial({color:0x477447,roughness:1}));rbrGround.rotation.x=-Math.PI/2;rbrGround.position.y=-.5;rbrGround.receiveShadow=true;redBullGroup.add(rbrGround);
+const rbrRoadMaterial=new THREE.MeshStandardMaterial({color:0x34383d,roughness:.96,metalness:.02,side:THREE.DoubleSide}),rbrPitMaterial=new THREE.MeshStandardMaterial({color:0x292f35,roughness:1,side:THREE.DoubleSide}),rbrEdgeMaterial=new THREE.LineBasicMaterial({color:0xf2f2ed});
+function rbrTrackPosition(u,lane=0){const w=((u%1)+1)%1,p=rbrCurve.getPointAt(w),t=rbrCurve.getTangentAt(w).setY(0).normalize();return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane)}
+function rbrTrackTangent(u){return rbrCurve.getTangentAt(((u%1)+1)%1).setY(0).normalize()}
+function addTrackRibbon(parent,curve,width,segments,material){
+ const positions=[],indices=[];
+ for(let i=0;i<=segments;i++){const p=curve.getPointAt(i/segments),t=curve.getTangentAt(i/segments).setY(0).normalize(),side=new THREE.Vector3(-t.z,0,t.x),left=p.clone().addScaledVector(side,width/2),right=p.clone().addScaledVector(side,-width/2);left.y+=.12;right.y+=.12;positions.push(left.x,left.y,left.z,right.x,right.y,right.z);if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,c,b,b,c,d)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();const mesh=new THREE.Mesh(g,material);mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function addRbrEdgeLine(curve,lane){const positions=[];for(let i=0;i<=800;i++){const p=curve.getPointAt(i/800),t=curve.getTangentAt(i/800).setY(0).normalize();p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane);p.y+=.2;positions.push(p.x,p.y,p.z)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));redBullGroup.add(new THREE.Line(g,rbrEdgeMaterial))}
+function makeOffsetBarrier(lane){const pts=[];for(let i=0;i<600;i++){const p=rbrTrackPosition(i/600,lane);p.y+=.8;pts.push(p)}const c=new THREE.CatmullRomCurve3(pts,true,'centripetal',.5);redBullGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c,900,.22,6,true),new THREE.MeshStandardMaterial({color:0xbcc4ca,metalness:.45,roughness:.55})))}
+addTrackRibbon(redBullGroup,rbrCurve,9.6,1800,rbrRoadMaterial);addRbrEdgeLine(rbrCurve,4.55);addRbrEdgeLine(rbrCurve,-4.55);makeOffsetBarrier(5.55);makeOffsetBarrier(-5.55);
+const pitCurvePoints=[.94,.96,.985,1.015,1.04,1.06].map((u,i)=>rbrTrackPosition(u,[0,6.2,9.8,9.8,6.2,0][i]));
+const rbrPitCurve=new THREE.CatmullRomCurve3(pitCurvePoints,false,'centripetal',.5);rbrPitCurve.arcLengthDivisions=600;rbrPitCurve.updateArcLengths();const rbrPitLength=rbrPitCurve.getLength();addTrackRibbon(redBullGroup,rbrPitCurve,7.8,420,rbrPitMaterial);
+const pitEdgeMat=new THREE.LineBasicMaterial({color:0xe7c55f});
+for(const sign of [-1,1]){const pp=[];for(let i=0;i<=240;i++){const p=rbrPitCurve.getPointAt(i/240),t=rbrPitCurve.getTangentAt(i/240).setY(0).normalize();p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),sign*3.65);p.y+=.22;pp.push(p.x,p.y,p.z)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));redBullGroup.add(new THREE.Line(g,pitEdgeMat))}
+const pitBoxPoint=rbrPitCurve.getPointAt(.53),pitBox=new THREE.Mesh(new THREE.BoxGeometry(24,.18,9),new THREE.MeshStandardMaterial({color:0x777d82,roughness:.8}));pitBox.position.set(pitBoxPoint.x,pitBoxPoint.y+.2,pitBoxPoint.z);pitBox.rotation.y=Math.atan2(rbrPitCurve.getTangentAt(.53).x,rbrPitCurve.getTangentAt(.53).z);redBullGroup.add(pitBox);
+const pitGarage=new THREE.Mesh(new THREE.BoxGeometry(34,7,10),new THREE.MeshStandardMaterial({color:0xd3d8dc,roughness:.7}));pitGarage.position.set(pitBoxPoint.x,pitBoxPoint.y+3.7,pitBoxPoint.z+14);redBullGroup.add(pitGarage);
+const rbrStart=rbrCurve.getPointAt(0),rbrStartTangent=rbrCurve.getTangentAt(0).setY(0).normalize(),rbrStartYaw=Math.atan2(rbrStartTangent.x,rbrStartTangent.z);
+const rbrStripe=new THREE.Mesh(new THREE.BoxGeometry(9.4,.14,1.6),new THREE.MeshStandardMaterial({color:0xf4f4f0,roughness:.8}));rbrStripe.position.set(rbrStart.x,rbrStart.y+.26,rbrStart.z);rbrStripe.rotation.y=rbrStartYaw;redBullGroup.add(rbrStripe);
+const rbrGantry=new THREE.Group(),rbrGantryMat=new THREE.MeshStandardMaterial({color:0x202832,metalness:.5,roughness:.45}),rbrBeam=new THREE.Mesh(new THREE.BoxGeometry(13,.8,.8),rbrGantryMat);rbrBeam.position.y=8;rbrGantry.add(rbrBeam);
+for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.7,8,.7),rbrGantryMat);post.position.set(side*6,4,0);rbrGantry.add(post)}
+rbrGantry.position.copy(rbrStart);rbrGantry.position.y+=.3;rbrGantry.rotation.y=rbrStartYaw;redBullGroup.add(rbrGantry);
+const hillMat=new THREE.MeshStandardMaterial({color:0x527b4d,roughness:1});
+for(const h of [[-520,0,-330,115,28,88],[510,0,-320,95,24,75],[-500,0,300,120,34,90],[500,0,320,110,30,80],[0,0,410,190,38,75],[0,0,-420,165,34,75]]){const hill=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),hillMat);hill.position.set(h[0],h[1]+h[4],h[2]);hill.scale.set(h[3],h[4],h[5]);hill.receiveShadow=true;redBullGroup.add(hill)}
+redBullGroup.visible=false;
+function rbrRaceProgress(c){return c.routeProgress}
+function advanceRbrLap(c,oldP,newP){if(Math.floor(newP)>Math.floor(oldP)){c.lap++;if(c===player){if(c.lap>=1){c.last=clock-c.lapStart;c.best=Math.min(c.best,c.last)}c.lapStart=clock;if(c.lap>=cfg.laps){finishRace();return true}}}return false}
+function updateRedBullAI(dt){
+ const cars=[player,...rivals];
+ rivals.forEach((r,i)=>{r.think-=dt;r.hitCooldown=Math.max(0,r.hitCooldown-dt);if(r.think<=0){r.think=selectedDifficulty==='hard'?.08+Math.random()*.08:.14+Math.random()*.12;let target=(i%3-1)*.7;
+ for(const other of cars){if(other===r||(other===player&&player.pitMode))continue;let gap=(other.routeProgress-r.routeProgress)*rbrTrackLength;gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
+ if(gap>0&&gap<18&&Math.abs(other.lane-r.lane)<3.6){const candidates=[-1.35,1.35].sort((a,b)=>Math.abs(a-r.lane)-Math.abs(b-r.lane));const safe=candidates.find(v=>!cars.some(z=>z!==r&&z!==other&&!(z===player&&player.pitMode)&&Math.abs((((z.routeProgress-r.routeProgress)*rbrTrackLength+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2)<12&&Math.abs(z.lane-v)<3.1));if(safe!==undefined)target=safe}}
+ r.laneTarget=THREE.MathUtils.clamp(target,-1.45,1.45)}
+ r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-2.3*dt,2.3*dt);
+ const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),targetSpeed=Math.min(base,cornerSpeed);
+ r.speed=THREE.MathUtils.clamp(r.speed+(targetSpeed-r.speed)*Math.min(1,dt*1.5),0,targetSpeed);const old=r.routeProgress;r.routeProgress+=r.speed*dt/rbrTrackLength;r.damage=Math.max(0,r.damage-dt*.03);if(advanceRbrLap(r,old,r.routeProgress))return;pos(r)});
+}
+function tickRedBullRing(dt,throttle,brake,steer){
+ const diff=difficultySettings[selectedDifficulty];player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,92*diff.playerMax*(1-player.damage/130));
+ player.lane=THREE.MathUtils.clamp(player.lane+steer*5.1*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-1.35,1.35);if(!diff.noDamage&&Math.abs(player.lane)>1.1&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
+ if(player.pitMode){
+  if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
+  else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='REPAIR '+Math.min(100,Math.floor(player.repair/4*100))+'%';if(player.repair>=4){player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
+  else if(player.pitPhase==='out'){player.speed=THREE.MathUtils.clamp(player.speed+(26-player.speed)*Math.min(1,dt*2),0,26);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=1){player.pitMode=false;player.pitPhase=null;player.pitProgress=0;player.routeProgress=Math.floor(player.routeProgress)+1.06;player.lap++;if(player.lap>=1){player.last=clock-player.lapStart;player.best=Math.min(player.best,player.last)}player.lapStart=clock;if(player.lap>=cfg.laps){finishRace();return}$('pitStatus').textContent='BACK ON TRACK · RED BULL RING';player.speed=25}}
+  pos(player);updateRedBullAI(dt);updateHUD(dt,brake);return;
+ }
+ const old=player.routeProgress;player.routeProgress+=player.speed*dt/rbrTrackLength;if(advanceRbrLap(player,old,player.routeProgress))return;
+ const previousU=((old%1)+1)%1,u=((player.routeProgress%1)+1)%1;if(pitRequested&&previousU<.94&&u>=.94){pitRequested=false;player.pitMode=true;player.pitPhase='in';player.pitProgress=0;player.repair=0;$('pitStatus').textContent='PIT ENTRY · AUTO SPEED LIMIT'}
+ pos(player);updateRedBullAI(dt);
+ const cars=[player,...rivals];for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if((a===player&&player.pitMode)||(b===player&&player.pitMode))continue;let gap=(b.routeProgress-a.routeProgress)*rbrTrackLength;gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
+ if(Math.abs(gap)<8&&Math.abs(a.lane-b.lane)<3.9&&a.speed>10&&b.speed>10&&a.hitCooldown<=0&&b.hitCooldown<=0){a.speed*=.9;b.speed*=.9;a.lane=THREE.MathUtils.clamp(a.lane-.35,-1.35,1.35);b.lane=THREE.MathUtils.clamp(b.lane+.35,-1.35,1.35);if(!diff.noDamage){a.damage=Math.min(100,a.damage+2);b.damage=Math.min(100,b.damage+2)}a.hitCooldown=.7;b.hitCooldown=.7;if(a===player||b===player)effect(75,.15,'sawtooth',.05)}}
+ updateHUD(dt,brake);
+}
+
 const carBoxGeometries=new Map();const sharedWheelGeometry=new THREE.CylinderGeometry(.7,.7,.48,16);
 function car(color,num){let g=new THREE.Group(),paint=new THREE.MeshStandardMaterial({color,metalness:.2,roughness:.45}),dark=new THREE.MeshStandardMaterial({color:0x15191e}),glass=new THREE.MeshStandardMaterial({color:0x1a3546,metalness:.3});function box(w,h,d,mat,x,y,z){const key=w+','+h+','+d;let geo=carBoxGeometries.get(key);if(!geo){geo=new THREE.BoxGeometry(w,h,d);carBoxGeometries.set(key,geo)}let m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m)}box(5,1.2,9,paint,0,1.1,0);box(3.7,1.05,3.5,glass,0,2.1,.2);box(3.8,.18,3.5,paint,0,2.7,.2);box(4.5,.18,.7,dark,0,1.9,-4.2);for(let x of [-2.6,2.6])for(let z of [-2.8,2.8]){let w=new THREE.Mesh(sharedWheelGeometry,dark);w.rotation.z=Math.PI/2;w.position.set(x,.75,z);g.add(w)}let cv=document.createElement('canvas');cv.width=128;cv.height=80;let ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 65px Arial';ctx.textAlign='center';ctx.fillText(num,64,62);let tx=new THREE.CanvasTexture(cv);let n=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.65),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide}));n.position.set(0,1.9,1.8);g.add(n);
  const sideMat=new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide});
  for(const side of [-1,1]){const plate=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.9),sideMat);plate.position.set(side*2.53,1.35,0);plate.rotation.y=side*Math.PI/2;g.add(plate)}
  scene.add(g);return g}
-const player={mesh:car(0xe12d2d,'24'),ang:Math.PI*1.5,lane:0,speed:0,lap:-1,prev:Math.PI*1.5,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0};
-const rivals=Array.from({length:7},(_,i)=>({mesh:car([0x1769aa,0xf0c52c,0xececec,0x20252b,0x15976a,0xd76a20,0x8653b9][i],String(3+i*4)),ang:Math.PI*1.5-(i+1)*.11,lane:(i%2===0?-8:8),laneTarget:(i%2===0?-8:8),speed:0,baseSpeed:76+(i%4)*4,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:0,prev:Math.PI*1.5-(i+1)*.11}));
-function pos(c){const a=cfg.a-17+c.lane,b=cfg.b-17+c.lane,ca=Math.cos(c.ang),sa=Math.sin(c.ang);c.mesh.position.set(a*ca,0,b*sa);c.mesh.rotation.y=Math.atan2(-b*ca,-a*sa)+Math.PI/2}
+const player={mesh:car(0xe12d2d,'24'),ang:Math.PI*1.5,lane:0,speed:0,lap:-1,routeProgress:-.008,pitProgress:0,prev:Math.PI*1.5,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0};
+const rivals=Array.from({length:7},(_,i)=>({mesh:car([0x1769aa,0xf0c52c,0xececec,0x20252b,0x15976a,0xd76a20,0x8653b9][i],String(3+i*4)),ang:Math.PI*1.5-(i+1)*.11,lane:(i%2===0?-8:8),laneTarget:(i%2===0?-8:8),speed:0,baseSpeed:76+(i%4)*4,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:0,routeProgress:-.035-Math.floor(i/2)*.025,pitProgress:0,prev:Math.PI*1.5-(i+1)*.11}));
+function pos(c){
+ if(selectedMap==='redbull'){const u=c.pitMode?THREE.MathUtils.clamp(c.pitProgress,0,1):((c.routeProgress%1)+1)%1,p=c.pitMode?rbrPitCurve.getPointAt(u):rbrTrackPosition(u,c.lane),t=c.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u);c.mesh.position.set(p.x,p.y+.18,p.z);c.mesh.rotation.y=Math.atan2(t.x,t.z);return}
+ const a=cfg.a-17+c.lane,b=cfg.b-17+c.lane,ca=Math.cos(c.ang),sa=Math.sin(c.ang);c.mesh.position.set(a*ca,0,b*sa);c.mesh.rotation.y=Math.atan2(-b*ca,-a*sa)+Math.PI/2
+}
 const keys={};let pitRequested=false;addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='p'&&go&&!raceOver&&!keys.p&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';}keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='p')keys.e=false});
 function hold(id,k){let b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))}hold('gas','w');hold('brake','s');hold('left','a');hold('right','d');hold('pit','e');
 let paused=false,go=false,cd=3,cdt=0,goDisplayTimer=0,clock=0,lastFrame=performance.now(),raceStarted=false,raceOver=false,brakeSoundCooldown=0;
@@ -311,8 +397,9 @@ let audioCtx=null,engineOsc=null,engineGain=null,engineFilter=null;
 function effect(freq=120,duration=.16,type='square',volume=.055){if(!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.55),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch(e){}}
 function startEngineAudio(){try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineFilter=audioCtx.createBiquadFilter();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineFilter.type='lowpass';engineFilter.frequency.value=180;engineGain.gain.value=0.0001;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start()}audioCtx.resume()}catch(e){console.warn('Audio unavailable',e)}}
 const START_ANGLE=Math.PI*1.5;function crossedStart(prevAngle,nextAngle){return Math.floor((nextAngle-START_ANGLE)/(Math.PI*2))>Math.floor((prevAngle-START_ANGLE)/(Math.PI*2))}function norm(a){return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2)}function time(t){if(!isFinite(t))return '--:--.---';return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(3).padStart(6,'0')}
-function raceProgress(c){return c.lap+norm(c.ang-START_ANGLE)/(Math.PI*2)}
-function reset(){pitRequested=false;raceOver=false;paused=false;goDisplayTimer=0;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});Object.keys(keys).forEach(k=>keys[k]=false);pos(player);clock=0;go=false;cd=3;cdt=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
+function raceProgress(c){return selectedMap==='redbull'?rbrRaceProgress(c):c.lap+norm(c.ang-START_ANGLE)/(Math.PI*2)}
+function reset(){pitRequested=false;raceOver=false;paused=false;goDisplayTimer=0;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});if(selectedMap==='redbull'){player.routeProgress=-.008;player.lane=0;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.lane=i%2===0?-1.1:1.1;r.laneTarget=r.lane;r.pitProgress=0})}else{player.routeProgress=-.008;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.pitProgress=0})}
+ Object.keys(keys).forEach(k=>keys[k]=false);pos(player);rivals.forEach(pos);clock=0;go=false;cd=3;cdt=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
 function finishRace(){if(raceOver)return;raceOver=true;go=false;paused=true;const standings=[{name:'YOU · #24',...{lap:player.lap,progress:raceProgress(player)},isPlayer:true},...rivals.map((r,i)=>({name:'AI · #'+(3+i*4),lap:r.lap,progress:raceProgress(r),isPlayer:false}))].sort((a,b)=>b.progress-a.progress);const place=standings.findIndex(x=>x.isPlayer)+1;$('resultOverlay').classList.remove('hide');$('resultOverlay').innerHTML=`<div class="panel"><h2>RACE FINISHED</h2><p style="font-size:20px;font-weight:900;color:#ffd36b">${place===1?'🏆 1ST PLACE':'FINISH · P'+place+'/8'}</p><p>RACE TIME <b>${time(clock)}</b><br>BEST LAP <b>${time(player.best)}</b></p><div style="text-align:left;font-size:12px;line-height:2;margin:12px 0">${standings.map((x,i)=>`<div>${i+1}. ${x.name}${x.isPlayer?' · YOU':''}</div>`).join('')}</div><button id="resultRestart">RACE AGAIN</button><button id="resultToMenu" style="background:#182b3c">MAIN MENU</button></div>`;$('resultRestart').onclick=()=>{reset();raceStarted=true;paused=false;$('resultOverlay').classList.add('hide')};$('resultToMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('resultOverlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0}}
 
 let hudUpdateTimer=0,hudPositionTimer=0,lastHudPosition='';
@@ -351,6 +438,7 @@ function tick(dt){
  const steer=(keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0);
  player.hitCooldown=Math.max(0,player.hitCooldown-dt);
  player.wallCooldown=Math.max(0,player.wallCooldown-dt);
+ if(selectedMap==='redbull'){tickRedBullRing(dt,throttle,brake,steer);return}
  if(player.pitMode){
   // Pit lane is an assisted, one-way route with an automatic 28-unit/s limiter.
   if(player.pitPhase==='in'){
@@ -477,10 +565,11 @@ function updateRivalsAndCollisions(dt){
 }
 
 const cameraForward=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraLook=new THREE.Vector3(),cameraOffset=new THREE.Vector3(0,13,0),lookOffset=new THREE.Vector3(0,2,0);
-function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(goDisplayTimer>0){goDisplayTimer=Math.max(0,goDisplayTimer-dt);if(goDisplayTimer===0){$('count').classList.add('hide');setStartLights(0)}}if(!go&&raceStarted){cdt+=dt;if(cdt>=1){cdt=0;cd--;$('count').textContent=cd>0?cd:cd===0?'GO!':'';setStartLights(cd>0?3-cd:cd===0?'green':0);if(cd===0){go=true;goDisplayTimer=.8;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){clock+=dt;tick(dt)}if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(goDisplayTimer>0){goDisplayTimer=Math.max(0,goDisplayTimer-dt);if(goDisplayTimer===0){$('count').classList.add('hide');setStartLights(0)}}if(!go&&raceStarted){cdt+=dt;if(cdt>=1){cdt=0;cd--;$('count').textContent=cd>0?cd:cd===0?'GO!':'';setStartLights(cd>0?3-cd:cd===0?'green':0);if(cd===0){go=true;goDisplayTimer=.8;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){clock+=dt;tick(dt)}if(selectedMap==='redbull'){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
+ else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){engineOsc.frequency.setTargetAtTime(48+player.speed*1.35,audioCtx.currentTime,.08);engineFilter.frequency.setTargetAtTime(130+player.speed*5,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(raceStarted&&!paused&&!raceOver&&!player.pitMode?0.035+player.speed/4000:0.0001,audioCtx.currentTime,.12)}renderer.render(scene,camera)}
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
-$('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};$('mapSelect').onchange=e=>{selectedMap=e.target.value;applyMap()};
+$('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};$('mapSelect').onchange=e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='redbull'){pos(player);rivals.forEach(pos)}};
 document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.onclick=()=>{selectedDifficulty=btn.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('selected',x===btn));$('difficultyHint').textContent=selectedDifficulty==='easy'?'รถขับช้าลง · ไม่มีดาเมจจากการชน · ไม่ต้องเข้า Pit':selectedDifficulty==='medium'?'ความเร็วปกติ · มีดาเมจและการซ่อมใน Pit':'AI ขับเร็วเท่ารถคุณ · เปลี่ยนไลน์และแซงอย่างดุดัน'});
 applyMap();
 $('startRace').onclick=()=>{startEngineAudio();raceStarted=true;reset();$('mainMenu').classList.add('hide')};let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก | มือถือ: GAS, BRAKE และปุ่มเลี้ยว':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
