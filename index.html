@@ -350,8 +350,10 @@ async function loadRedBullModel(){
   }catch(error){
    console.error('Red Bull Ring GLB load failed',error);
    redBullModelState='error';
-   $('modelHint').textContent='ไม่พบไฟล์ assets/redbull-ring-2025-layout.glb · ต้องเพิ่มไฟล์โมเดลใน Repository';
-   $('pitStatus').textContent='RED BULL MODEL FILE MISSING';
+   redBullModelPromise=null;
+   const reason=(error&&error.message)?error.message:String(error||'Unknown error');
+   $('modelHint').textContent='โหลดโมเดลไม่สำเร็จ: '+reason+' · ตรวจ URL, CORS หรือการเชื่อมต่อ แล้วลองเลือกสนามอีกครั้ง';
+   $('pitStatus').textContent='RED BULL MODEL LOAD FAILED';
    return false;
   }
  })();
