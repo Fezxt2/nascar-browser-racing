@@ -459,7 +459,7 @@ function updateRivalsAndCollisions(dt){
   if((a===player&&player.pitMode)||(b===player&&player.pitMode)||a.pitPhase||b.pitPhase)continue;
   if(a.hitCooldown>0||b.hitCooldown>0)continue;
   const da=((b.ang-a.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
-  const longitudinal=da*((cfg.a+cfg.b)*.5),lateral=b.lane-a.lane;
+  const collisionAngle=a.ang+da*.5;const collisionLane=(a.lane+b.lane)*.5;const collisionRadius=Math.hypot((cfg.a-17+collisionLane)*Math.sin(collisionAngle),(cfg.b-17+collisionLane)*Math.cos(collisionAngle));const longitudinal=da*collisionRadius,lateral=b.lane-a.lane;
   if(Math.abs(longitudinal)<9.2&&Math.abs(lateral)<5.2&&a.speed>12&&b.speed>12){
    const side=lateral===0?(i%2===0?1:-1):Math.sign(lateral);
    a.lane=THREE.MathUtils.clamp(a.lane-side*1.8,-15,15);
