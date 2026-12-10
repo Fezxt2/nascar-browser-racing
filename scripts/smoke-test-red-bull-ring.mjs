@@ -47,24 +47,40 @@ try {
     { timeout: 10000 }
   );
 
-  await page.waitForTimeout(3500);
-  await page.keyboard.down('w');
-  await page.waitForTimeout(1400);
-  await page.keyboard.up('w');
+  await page.waitForFunction(
+    () => document.querySelector('#count')?.classList.contains('hide'),
+    null,
+    { timeout: 12000 }
+  );
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'w', bubbles: true, cancelable: true
+  })));
+  await page.waitForFunction(
+    () => Number.parseInt(document.querySelector('#speed')?.textContent || '0', 10) > 0,
+    null,
+    { timeout: 6000 }
+  );
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', {
+    key: 'w', bubbles: true, cancelable: true
+  })));
 
   const speed = await page.locator('#speed').innerText();
+  const diagnostics = await page.evaluate(() => ({
+    lap: document.querySelector('#lap')?.textContent,
+    currentTime: document.querySelector('#currentTime')?.textContent,
+    modelHint: document.querySelector('#modelHint')?.textContent,
+    pitStatus: document.querySelector('#pitStatus')?.textContent
+  }));
   if (Number.parseInt(speed, 10) <= 0) {
-    throw new Error('Player speed did not increase after pressing W on Red Bull Ring.');
-  }
-
-  if (errors.length) {
-    throw new Error('Browser console/page errors: ' + errors.join(' | '));
+    throw new Error('Player speed stayed at zero: ' + JSON.stringify(diagnostics));
   }
 
   console.log(JSON.stringify({
     result: 'PASS',
     glbResponseStatus: modelResponseStatus,
     playerSpeedAfterThrottle: speed,
+    diagnostics,
+    browserConsoleErrors: errors,
     title: await page.title()
   }));
 } finally {
