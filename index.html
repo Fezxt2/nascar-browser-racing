@@ -56,6 +56,110 @@ function buildDaytonaStadium() {
   scene.add(stadium);return stadium;
 }
 const stadiumModel=buildDaytonaStadium();
+
+// --- 3D DAYTONA PIT GARAGE MODEL (6 BAYS) ---
+function buildDaytonaPitGarage() {
+  const pitGroup = new THREE.Group();
+  pitGroup.name = 'Daytona_Pit_Garage';
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6e9ed, roughness: 0.7 });
+  const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b2128, roughness: 0.5, metalness: 0.3 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.6, metalness: 0.4 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x555d66, roughness: 0.5 });
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf2c922, roughness: 0.4 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.85 });
+  const toolRedMat = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.4 });
+  const toolDarkMat = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.5 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xcfd4da, roughness: 0.85 });
+  const totalW = 66, depth = 11, height = 6.2;
+
+  const baseFloor = new THREE.Mesh(new THREE.BoxGeometry(totalW + 2, 0.14, depth + 4), floorMat);
+  baseFloor.position.set(0, 0.07, 1.5); pitGroup.add(baseFloor);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(totalW, height, 0.6), wallMat);
+  backWall.position.set(0, height / 2, depth / 2); backWall.castShadow = true; pitGroup.add(backWall);
+  for (const sx of [-totalW / 2, totalW / 2]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, height, depth), wallMat);
+    sideWall.position.set(sx, height / 2, 0); sideWall.castShadow = true; pitGroup.add(sideWall);
+  }
+
+  const sideCv = document.createElement('canvas'); sideCv.width = 512; sideCv.height = 256;
+  const sCtx = sideCv.getContext('2d');
+  sCtx.fillStyle = '#e6e9ed'; sCtx.fillRect(0, 0, 512, 256);
+  ['#ffd100', '#e12d2d', '#007ac2', '#26a65b'].forEach((color, idx) => { sCtx.fillStyle = color; sCtx.fillRect(190 + idx * 32, 55, 26, 18); });
+  sCtx.fillStyle = '#141920'; sCtx.font = 'italic 900 54px Arial'; sCtx.textAlign = 'center'; sCtx.fillText('DAYTONA', 256, 135);
+  sCtx.font = 'bold 20px Arial'; sCtx.fillStyle = '#4a5568'; sCtx.fillText('INTERNATIONAL SPEEDWAY', 256, 168);
+  const sideTexture = new THREE.CanvasTexture(sideCv); sideTexture.colorSpace = THREE.SRGBColorSpace;
+  const sideSign = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 3.75), new THREE.MeshBasicMaterial({ map: sideTexture }));
+  sideSign.position.set(-totalW / 2 - 0.32, 3.3, 0); sideSign.rotation.y = -Math.PI / 2; pitGroup.add(sideSign);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(totalW + 2.4, 0.4, depth + 3.6), darkRoofMat);
+  roof.position.set(0, height + 0.2, -0.8); roof.castShadow = true; pitGroup.add(roof);
+  const bannerCv = document.createElement('canvas'); bannerCv.width = 2048; bannerCv.height = 192;
+  const bCtx = bannerCv.getContext('2d'); bCtx.fillStyle = '#181e26'; bCtx.fillRect(0, 0, 2048, 192);
+  ['#ffd100', '#e12d2d', '#007ac2'].forEach((color, idx) => { bCtx.fillStyle = color; bCtx.fillRect(175 + idx * 42, 30, 36, 16); });
+  bCtx.fillStyle = '#fff'; bCtx.font = 'italic 900 68px Arial'; bCtx.textAlign = 'left'; bCtx.fillText('DAYTONA', 110, 118);
+  bCtx.font = 'bold 22px Arial'; bCtx.fillStyle = '#cbd5e1'; bCtx.fillText('INTERNATIONAL SPEEDWAY', 112, 150);
+  bCtx.fillStyle = '#e2e8f0'; bCtx.font = 'bold 30px Arial'; bCtx.textAlign = 'right'; bCtx.fillText('THE WORLD CENTER OF RACING', 1820, 112);
+  ['#ffd100', '#e12d2d', '#007ac2', '#26a65b'].forEach((color, idx) => {
+    bCtx.fillStyle = color; bCtx.beginPath(); const bx = 1850 + idx * 36;
+    bCtx.moveTo(bx + 14, 32); bCtx.lineTo(bx + 38, 32); bCtx.lineTo(bx + 24, 160); bCtx.lineTo(bx, 160); bCtx.closePath(); bCtx.fill();
+  });
+  const bannerTexture = new THREE.CanvasTexture(bannerCv); bannerTexture.colorSpace = THREE.SRGBColorSpace;
+  const fascia = new THREE.Mesh(new THREE.PlaneGeometry(totalW + 2.2, 1.45), new THREE.MeshBasicMaterial({ map: bannerTexture }));
+  fascia.position.set(0, height + 0.15, -depth / 2 - 2.62); fascia.rotation.y = Math.PI; pitGroup.add(fascia);
+
+  const bayW = totalW / 6, tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 14);
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let i = 0; i < 6; i++) {
+    const cx = -totalW / 2 + bayW * (i + 0.5);
+    const numCv = document.createElement('canvas'); numCv.width = 128; numCv.height = 128;
+    const nCtx = numCv.getContext('2d'); nCtx.fillStyle = '#e6e9ed'; nCtx.fillRect(0, 0, 128, 128);
+    nCtx.fillStyle = '#181e26'; nCtx.font = '900 76px Arial'; nCtx.textAlign = 'center'; nCtx.fillText(String(i + 1), 64, 92);
+    const numTexture = new THREE.CanvasTexture(numCv); numTexture.colorSpace = THREE.SRGBColorSpace;
+    const header = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.8, 1.6), new THREE.MeshBasicMaterial({ map: numTexture }));
+    header.position.set(cx, height - 0.8, -depth / 2 - 0.12); header.rotation.y = Math.PI; pitGroup.add(header);
+
+    const shutter = new THREE.Mesh(new THREE.BoxGeometry(bayW - 1.4, 1.5, 0.2), doorMat);
+    shutter.position.set(cx, height - 2.2, -depth / 2 + 0.35); pitGroup.add(shutter);
+    const underLight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.6), lampMat);
+    underLight.position.set(cx, height - 0.05, -depth / 2 - 1.4); pitGroup.add(underLight);
+    for (const side of [-1, 1]) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 6.5), yellowMat);
+      line.position.set(cx + side * (bayW * 0.42), 0.16, -depth / 2 - 2.2); pitGroup.add(line);
+    }
+    const toolBox = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 0.9), i % 2 === 0 ? toolDarkMat : toolRedMat);
+    toolBox.position.set(cx - 2.4, 0.8, -depth / 2 - 0.6); toolBox.castShadow = true; pitGroup.add(toolBox);
+    if (i % 2 === 0) {
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.7, 0.95), toolDarkMat);
+      rack.position.set(cx + 2.3, 0.95, -depth / 2 - 0.6); pitGroup.add(rack);
+      for (let tx = -0.8; tx <= 0.8; tx += 0.52) for (const ty of [0.55, 1.35]) {
+        const tire = new THREE.Mesh(tireGeo, tireMat); tire.rotation.z = Math.PI / 2;
+        // Move tires forward so they are visible instead of embedded in the rack.
+        tire.position.set(cx + 2.3 + tx, ty, -depth / 2 - 1.25); pitGroup.add(tire);
+      }
+    }
+  }
+  for (let i = 0; i <= 6; i++) {
+    const px = -totalW / 2 + i * bayW;
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.75, height, 0.75), pillarMat);
+    col.position.set(px, height / 2, -depth / 2 + 0.2); pitGroup.add(col);
+    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.4, 10), yellowMat);
+    bollard.position.set(px, 0.8, -depth / 2 - 0.55); pitGroup.add(bollard);
+  }
+  // Moved infield-side: roof and work area stay clear of the pit lane and stalls.
+  pitGroup.position.set(0, 0, -25.5);
+  scene.add(pitGroup); return pitGroup;
+}
+const pitGarageModel = buildDaytonaPitGarage();
+window.exportPitGLB = () => {
+  const exporter = new GLTFExporter();
+  exporter.parse(pitGarageModel, glb => {
+    const blob = new Blob([glb], { type: 'model/gltf-binary' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'daytona_pit_garage.glb'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, err => console.error(err), { binary: true });
+};
+
 window.exportStadiumGLB=()=>{const exporter=new GLTFExporter();exporter.parse(stadiumModel,glb=>{const blob=new Blob([glb],{type:'model/gltf-binary'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='daytona_oval_stadium.glb';a.click()},err=>console.error(err),{binary:true})};
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800),new THREE.MeshStandardMaterial({color:0x397447}));ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
 function oval(A,B,I,J,color,y){let s=new THREE.Shape();for(let i=0;i<=180;i++){let t=i/180*Math.PI*2,x=A*Math.cos(t),z=B*Math.sin(t);i?s.lineTo(x,z):s.moveTo(x,z)}let h=new THREE.Path();for(let i=0;i<=180;i++){let t=-i/180*Math.PI*2,x=I*Math.cos(t),z=J*Math.sin(t);i?h.lineTo(x,z):h.moveTo(x,z)}s.holes.push(h);let m=new THREE.Mesh(new THREE.ShapeGeometry(s,2),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1}));m.rotation.x=-Math.PI/2;m.position.y=y;scene.add(m)}
