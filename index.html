@@ -314,6 +314,7 @@ function finishRace(){if(raceOver)return;raceOver=true;go=false;paused=true;cons
 let hudUpdateTimer=0,hudPositionTimer=0,lastHudPosition='';
 function updateHUD(dt,brake=false){
  hudUpdateTimer-=dt;
+ hudPositionTimer-=dt;
  if(hudUpdateTimer>0)return;
  hudUpdateTimer=.1;
  const put=(id,value)=>{const el=$(id);if(el.textContent!==String(value))el.textContent=String(value)};
@@ -324,7 +325,6 @@ function updateHUD(dt,brake=false){
  put('best',time(player.best));
  put('last',time(player.last));
  put('currentTime',time(clock-player.lapStart));
- hudPositionTimer-=dt;
  if(hudPositionTimer<=0){
   hudPositionTimer=.3;
   const all=[player,...rivals].map(x=>({progress:raceProgress(x),p:x===player})).sort((a,b)=>b.progress-a.progress);
