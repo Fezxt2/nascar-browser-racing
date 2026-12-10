@@ -18,42 +18,138 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFExporter } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js';
-const $=id=>document.getElementById(id), scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5e0);scene.fog=new THREE.Fog(0x9bc5e0,240,600);
-const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1000);
+const $=id=>document.getElementById(id), scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5e0);scene.fog=new THREE.Fog(0x9bc5e0,500,1400);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,2000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xeaf6ff,0x506344,2));const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-90,150,80);sun.castShadow=true;scene.add(sun);
-const cfg={a:112,b:70,ia:77,ib:43,laps:5,max:91};
+const cfg = { a: 340, b: 210, ia: 304, ib: 174, laps: 5, max: 96 };
 
 function buildDaytonaStadium() {
   const stadium = new THREE.Group();
   stadium.name = 'Daytona_Oval_Stadium';
-  const A_MID = 94.5, B_MID = 56.5;
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshStandardMaterial({color:0x1e6b94,roughness:.2,metalness:.3}));
-  lake.scale.set(34,1,11);lake.rotation.x=-Math.PI/2;lake.position.set(0,.06,8);stadium.add(lake);
-  const garageMat=new THREE.MeshStandardMaterial({color:0xdce1e6,roughness:.6}),roofMat=new THREE.MeshStandardMaterial({color:0x26313d,roughness:.5});
-  for(const gx of [-26,0,26]){const bldg=new THREE.Mesh(new THREE.BoxGeometry(18,3.2,7.5),garageMat);bldg.position.set(gx,1.6,-15);bldg.castShadow=true;const roof=new THREE.Mesh(new THREE.BoxGeometry(18.6,.35,8.1),roofMat);roof.position.set(gx,3.35,-15);stadium.add(bldg,roof)}
-  const wallPts=[];for(let i=0;i<=160;i++){const t=i/160*Math.PI*2;wallPts.push(new THREE.Vector3((cfg.a+.5)*Math.cos(t),1.6,(cfg.b+.5)*Math.sin(t)))}
-  const wallCurve=new THREE.CatmullRomCurve3(wallPts,true),wallGeo=new THREE.TubeGeometry(wallCurve,160,1.4,6,true);
-  const wallMesh=new THREE.Mesh(wallGeo,new THREE.MeshStandardMaterial({color:0xeef2f5,roughness:.5}));wallMesh.scale.set(1,1.3,1);stadium.add(wallMesh);
-  const gsGroup=new THREE.Group(),standMat=new THREE.MeshStandardMaterial({color:0xc5cad1,metalness:.3,roughness:.45}),seatMat=new THREE.MeshStandardMaterial({color:0x2b394a,roughness:.7}),facadeMat=new THREE.MeshStandardMaterial({color:0x1e2630,metalness:.4,roughness:.4}),goldMat=new THREE.MeshStandardMaterial({color:0xebba34,metalness:.6,roughness:.3});
-  const segs=48,tStart=1.12*Math.PI,tEnd=1.88*Math.PI;
-  for(let i=0;i<segs;i++){const t1=tStart+i/segs*(tEnd-tStart),t2=tStart+(i+1)/segs*(tEnd-tStart),tm=(t1+t2)*.5,ct=Math.cos(tm),st=Math.sin(tm),nx=ct/A_MID,nz=st/B_MID,nl=Math.hypot(nx,nz),ux=nx/nl,uz=nz/nl;
-    const p1=new THREE.Vector3(A_MID*Math.cos(t1),0,B_MID*Math.sin(t1)),p2=new THREE.Vector3(A_MID*Math.cos(t2),0,B_MID*Math.sin(t2)),segLen=p1.distanceTo(p2)+.35,rotY=Math.atan2(-uz,ux)+Math.PI/2;
-    const base=new THREE.Mesh(new THREE.BoxGeometry(segLen,16,17),standMat);base.position.set(A_MID*ct+ux*27,8,B_MID*st+uz*27);base.rotation.y=rotY;base.castShadow=true;
-    const slope=new THREE.Mesh(new THREE.BoxGeometry(segLen,2.2,18),seatMat);slope.position.set(A_MID*ct+ux*26.5,10.5,B_MID*st+uz*26.5);slope.rotation.y=rotY;slope.rotation.x=.62;
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(segLen,.8,12),standMat);roof.position.set(A_MID*ct+ux*31,20.5,B_MID*st+uz*31);roof.rotation.y=rotY;roof.rotation.x=-.15;gsGroup.add(base,slope,roof);
+  const A_MID = (cfg.a + cfg.ia) * 0.5;
+  const B_MID = (cfg.b + cfg.ib) * 0.5;
+
+  // 1. ทะเลสาบ Infield
+  const lake = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 64),
+    new THREE.MeshStandardMaterial({ color: 0x1e6b94, roughness: 0.2, metalness: 0.3 })
+  );
+  lake.scale.set(cfg.ia * 0.45, 1, cfg.ib * 0.32);
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(0, 0.06, 25);
+  stadium.add(lake);
+
+  // 2. อาคารโรงรถ Infield Garages
+  const garageMat = new THREE.MeshStandardMaterial({ color: 0xdce1e6, roughness: 0.6 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x26313d, roughness: 0.5 });
+  for (const gx of [-90, -45, 0, 45, 90]) {
+    const bldg = new THREE.Mesh(new THREE.BoxGeometry(32, 4.2, 12), garageMat);
+    bldg.position.set(gx, 2.1, -65);
+    bldg.castShadow = true;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(33, 0.4, 13), roofMat);
+    roof.position.set(gx, 4.4, -65);
+    stadium.add(bldg, roof);
   }
-  const entrance=new THREE.Mesh(new THREE.BoxGeometry(44,21,4),facadeMat);entrance.position.set(0,10.5,-(cfg.b+26));
-  const banner=new THREE.Mesh(new THREE.BoxGeometry(36,3.2,.6),goldMat);banner.position.set(0,15,-(cfg.b+28.1));gsGroup.add(entrance,banner);stadium.add(gsGroup);
-  const towerPillar=new THREE.Mesh(new THREE.BoxGeometry(3.2,26,3.2),facadeMat);towerPillar.position.set(0,13,cfg.b+10);
-  const towerHead=new THREE.Mesh(new THREE.BoxGeometry(10,6.5,6),facadeMat);towerHead.position.set(0,27,cfg.b+10);
-  const towerScreen=new THREE.Mesh(new THREE.BoxGeometry(8.6,4.8,.4),new THREE.MeshBasicMaterial({color:0xe12d2d}));towerScreen.position.set(0,27,cfg.b+6.9);stadium.add(towerPillar,towerHead,towerScreen);
-  const poleMat=new THREE.MeshStandardMaterial({color:0xaab2bd,metalness:.7,roughness:.3}),lampMat=new THREE.MeshBasicMaterial({color:0xfffbe6});
-  for(let i=0;i<28;i++){const t=i/28*Math.PI*2,ct=Math.cos(t),st=Math.sin(t),nx=ct/A_MID,nz=st/B_MID,nl=Math.hypot(nx,nz),ux=nx/nl,uz=nz/nl,isFront=t>=tStart&&t<=tEnd,dr=isFront?36.5:19.5,baseY=isFront?16:0,h=isFront?14:23,rotY=Math.atan2(-uz,ux)+Math.PI/2;
-    const pole=new THREE.Mesh(new THREE.BoxGeometry(.65,h,.65),poleMat);pole.position.set(A_MID*ct+ux*dr,baseY+h/2,B_MID*st+uz*dr);pole.rotation.y=rotY;
-    const rack=new THREE.Mesh(new THREE.BoxGeometry(4.2,1.3,.7),lampMat);rack.position.set(A_MID*ct+ux*(dr-1),baseY+h,B_MID*st+uz*(dr-1));rack.rotation.y=rotY;stadium.add(pole,rack);
+
+  // 3. Outer Safer Barrier
+  const wallPts = [];
+  for (let i = 0; i <= 240; i++) {
+    const t = (i / 240) * Math.PI * 2;
+    wallPts.push(new THREE.Vector3((cfg.a + 0.6) * Math.cos(t), 1.6, (cfg.b + 0.6) * Math.sin(t)));
   }
-  scene.add(stadium);return stadium;
+  const wallCurve = new THREE.CatmullRomCurve3(wallPts, true);
+  const wallGeo = new THREE.TubeGeometry(wallCurve, 240, 1.5, 6, true);
+  const wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: 0xeef2f5, roughness: 0.5 }));
+  wallMesh.scale.set(1, 1.3, 1);
+  stadium.add(wallMesh);
+
+  // 4. Main Grandstand
+  const gsGroup = new THREE.Group();
+  const standMat = new THREE.MeshStandardMaterial({ color: 0xc5cad1, metalness: 0.3, roughness: 0.45 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x2b394a, roughness: 0.7 });
+  const facadeMat = new THREE.MeshStandardMaterial({ color: 0x1e2630, metalness: 0.4, roughness: 0.4 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xebba34, metalness: 0.6, roughness: 0.3 });
+
+  const segs = 72;
+  const tStart = 1.15 * Math.PI, tEnd = 1.85 * Math.PI;
+  for (let i = 0; i < segs; i++) {
+    const t1 = tStart + (i / segs) * (tEnd - tStart);
+    const t2 = tStart + ((i + 1) / segs) * (tEnd - tStart);
+    const tm = (t1 + t2) * 0.5;
+    const ct = Math.cos(tm), st = Math.sin(tm);
+    const nx = ct / A_MID, nz = st / B_MID;
+    const nl = Math.hypot(nx, nz);
+    const ux = nx / nl, uz = nz / nl;
+
+    const p1 = new THREE.Vector3(A_MID * Math.cos(t1), 0, B_MID * Math.sin(t1));
+    const p2 = new THREE.Vector3(A_MID * Math.cos(t2), 0, B_MID * Math.sin(t2));
+    const segLen = p1.distanceTo(p2) + 0.5;
+    const rotY = Math.atan2(-uz, ux) + Math.PI / 2;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(segLen, 20, 22), standMat);
+    base.position.set(A_MID * ct + ux * 31, 10, B_MID * st + uz * 31);
+    base.rotation.y = rotY;
+    base.castShadow = true;
+
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(segLen, 2.5, 24), seatMat);
+    slope.position.set(A_MID * ct + ux * 30, 13, B_MID * st + uz * 30);
+    slope.rotation.y = rotY;
+    slope.rotation.x = 0.62;
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(segLen, 1, 16), standMat);
+    roof.position.set(A_MID * ct + ux * 36, 25, B_MID * st + uz * 36);
+    roof.rotation.y = rotY;
+    roof.rotation.x = -0.15;
+
+    gsGroup.add(base, slope, roof);
+  }
+
+  const entrance = new THREE.Mesh(new THREE.BoxGeometry(90, 26, 5), facadeMat);
+  entrance.position.set(0, 13, -(cfg.b + 25));
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(74, 4.5, 0.8), goldMat);
+  banner.position.set(0, 19, -(cfg.b + 27.6));
+  gsGroup.add(entrance, banner);
+  stadium.add(gsGroup);
+
+  // 5. Backstretch Scoring Tower
+  const towerPillar = new THREE.Mesh(new THREE.BoxGeometry(4.5, 36, 4.5), facadeMat);
+  towerPillar.position.set(0, 18, cfg.b + 14);
+  const towerHead = new THREE.Mesh(new THREE.BoxGeometry(15, 9, 8), facadeMat);
+  towerHead.position.set(0, 38, cfg.b + 14);
+  const towerScreen = new THREE.Mesh(
+    new THREE.BoxGeometry(13, 6.8, 0.5),
+    new THREE.MeshBasicMaterial({ color: 0xe12d2d })
+  );
+  towerScreen.position.set(0, 38, cfg.b + 9.8);
+  stadium.add(towerPillar, towerHead, towerScreen);
+
+  // 6. Floodlights
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xaab2bd, metalness: 0.7, roughness: 0.3 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
+  for (let i = 0; i < 44; i++) {
+    const t = (i / 44) * Math.PI * 2;
+    const ct = Math.cos(t), st = Math.sin(t);
+    const nx = ct / A_MID, nz = st / B_MID;
+    const nl = Math.hypot(nx, nz);
+    const ux = nx / nl, uz = nz / nl;
+    const isFront = t >= tStart && t <= tEnd;
+    const dr = isFront ? 42 : 21;
+    const baseY = isFront ? 20 : 0;
+    const h = isFront ? 16 : 26;
+    const rotY = Math.atan2(-uz, ux) + Math.PI / 2;
+
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.8, h, 0.8), poleMat);
+    pole.position.set(A_MID * ct + ux * dr, baseY + h / 2, B_MID * st + uz * dr);
+    pole.rotation.y = rotY;
+
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(5, 1.5, 0.8), lampMat);
+    rack.position.set(A_MID * ct + ux * (dr - 1.2), baseY + h, B_MID * st + uz * (dr - 1.2));
+    rack.rotation.y = rotY;
+    stadium.add(pole, rack);
+  }
+  scene.add(stadium);
+  return stadium;
 }
 const stadiumModel=buildDaytonaStadium();
 
