@@ -335,7 +335,7 @@ async function loadRedBullModel(){
    const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
    const gltf=await new Promise((resolve,reject)=>{
     const loader=new GLTFLoader();
-    loader.load('./assets/redbull-ring-2025-layout.glb',resolve,event=>{
+    loader.load('https://github.com/Fezxt2/nascar-browser-racing/releases/download/rbr-model-v1/redbull_ring_2025_layout.1.glb',resolve,event=>{
      if(event.total){const pct=Math.round(event.loaded/event.total*100);$('modelHint').textContent='กำลังโหลดโมเดล Red Bull Ring 3D · '+pct+'%'}
     },reject);
    });
