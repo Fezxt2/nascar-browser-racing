@@ -17,7 +17,6 @@
 <div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · DAYTONA OVAL<br>QUICK RACE · 8 DRIVERS · 5 LAPS</p><button id="startRace">START RACE</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
 <script type="module">
 import * as THREE from 'three';
-import { GLTFExporter } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js';
 const $=id=>document.getElementById(id), scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5e0);scene.fog=new THREE.Fog(0x9bc5e0,500,1400);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,2000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
@@ -246,7 +245,8 @@ function buildDaytonaPitGarage() {
   scene.add(pitGroup); return pitGroup;
 }
 const pitGarageModel = buildDaytonaPitGarage();
-window.exportPitGLB = () => {
+window.exportPitGLB = async () => {
+  const { GLTFExporter } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js');
   const exporter = new GLTFExporter();
   exporter.parse(pitGarageModel, glb => {
     const blob = new Blob([glb], { type: 'model/gltf-binary' });
@@ -256,7 +256,7 @@ window.exportPitGLB = () => {
   }, err => console.error(err), { binary: true });
 };
 
-window.exportStadiumGLB=()=>{const exporter=new GLTFExporter();exporter.parse(stadiumModel,glb=>{const blob=new Blob([glb],{type:'model/gltf-binary'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='daytona_oval_stadium.glb';a.click()},err=>console.error(err),{binary:true})};
+window.exportStadiumGLB=async()=>{const { GLTFExporter } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js');const exporter=new GLTFExporter();exporter.parse(stadiumModel,glb=>{const blob=new Blob([glb],{type:'model/gltf-binary'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='daytona_oval_stadium.glb';a.click()},err=>console.error(err),{binary:true})};
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshStandardMaterial({color:0x397447}));ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
 function oval(A,B,I,J,color,y){let s=new THREE.Shape();for(let i=0;i<=180;i++){let t=i/180*Math.PI*2,x=A*Math.cos(t),z=B*Math.sin(t);i?s.lineTo(x,z):s.moveTo(x,z)}let h=new THREE.Path();for(let i=0;i<=180;i++){let t=-i/180*Math.PI*2,x=I*Math.cos(t),z=J*Math.sin(t);i?h.lineTo(x,z):h.moveTo(x,z)}s.holes.push(h);let m=new THREE.Mesh(new THREE.ShapeGeometry(s,2),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1}));m.rotation.x=-Math.PI/2;m.position.y=y;scene.add(m)}
 oval(cfg.a,cfg.b,cfg.ia,cfg.ib,0x4b5056,.02);
