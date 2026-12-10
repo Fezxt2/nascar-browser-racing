@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>NASCAR Browser Racing</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09111a;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}.top{position:fixed;z-index:2;top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;background:linear-gradient(#000b,transparent);font-weight:900;letter-spacing:1px}.logo{font-size:20px;font-style:italic}.logo span{color:#ff4138}.meta{display:flex;gap:15px;font-size:12px;align-items:center}.pause{background:#172433cc;border:1px solid #ffffff66;color:white;border-radius:8px;padding:8px 12px}.hud{position:fixed;z-index:2;left:18px;bottom:18px;display:flex;gap:15px;align-items:end;text-shadow:0 2px 8px #000}.speed{font-size:clamp(48px,10vw,76px);font-weight:1000;font-style:italic;line-height:.9}.speed small{font-size:11px;color:#ff5148}.times{font-size:11px;line-height:1.8}.damageBox{position:fixed;z-index:2;right:18px;bottom:18px;width:150px;text-shadow:0 2px 8px #000;font-size:11px}.damageTrack{height:8px;background:#ffffff55;border-radius:8px;overflow:hidden;margin-top:5px}.damageFill{height:100%;width:0;background:#42d17a;transition:width .2s,background .2s}.pitStatus{margin-top:6px;color:#ffd36b;font-weight:900;letter-spacing:1px}.label{position:fixed;z-index:2;top:65px;left:18px;font-size:11px;letter-spacing:2px;font-weight:900;text-shadow:0 2px 8px #000}.count{position:fixed;z-index:2;top:42%;left:50%;transform:translate(-50%,-50%);font-size:100px;font-weight:1000;font-style:italic;text-shadow:0 5px 20px #000}.msg{position:fixed;z-index:2;top:54%;left:50%;transform:translateX(-50%);letter-spacing:3px;font-size:12px;font-weight:bold;text-shadow:0 2px 8px #000}.help{position:fixed;z-index:2;right:18px;bottom:20px;font-size:10px;line-height:2;text-align:right;text-shadow:0 2px 5px #000}.touch{display:none;position:fixed;z-index:3;bottom:14px;left:12px;right:12px;justify-content:space-between}.touch div{display:flex;gap:8px}.touch button{min-width:58px;height:54px;border-radius:12px;border:1px solid #ffffff77;background:#142333dd;color:white;font-weight:900;touch-action:none}.touch #brake{background:#bd2929}.touch #gas{background:#16834c}.touch button{font-size:15px}.menuPanel{width:min(90vw,390px);padding:30px;background:linear-gradient(145deg,#17283a,#09121d);border:1px solid #ffffff44;border-radius:18px;text-align:center;box-shadow:0 20px 80px #0009}.menuPanel h1{font-size:34px;font-style:italic;margin:0 0 6px}.menuPanel h1 span{color:#ff4138}.menuPanel p{color:#b8c6d3;font-size:13px;line-height:1.7}.menuPanel button{width:100%;padding:15px;margin-top:10px;border:0;border-radius:9px;background:#df3030;color:white;font-weight:900;font-size:15px}.menuPanel .secondary{background:#34485c}.hint{font-size:11px!important;color:#8ea2b5!important}.overlay{position:fixed;z-index:5;inset:0;background:#000b;display:grid;place-items:center}.panel{width:min(88vw,350px);padding:28px;background:#101c29;border:1px solid #ffffff44;border-radius:16px;text-align:center}.panel button{width:100%;padding:13px;margin-top:8px;border:0;border-radius:8px;background:#d52e2e;color:#fff;font-weight:900}.hide{display:none!important}@media(max-width:700px){.damageBox{right:12px;bottom:150px}.touch{display:flex}.help{display:none}.hud{bottom:88px}.top{padding:12px}.meta{gap:8px;font-size:10px}.label{top:58px;left:12px}.speed{font-size:52px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09111a;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}.top{position:fixed;z-index:2;top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;background:linear-gradient(#000b,transparent);font-weight:900;letter-spacing:1px}.logo{font-size:20px;font-style:italic}.logo span{color:#ff4138}.meta{display:flex;gap:15px;font-size:12px;align-items:center}.pause{background:#172433cc;border:1px solid #ffffff66;color:white;border-radius:8px;padding:8px 12px}.hud{position:fixed;z-index:2;left:18px;bottom:18px;display:flex;gap:15px;align-items:end;text-shadow:0 2px 8px #000}.speed{font-size:clamp(48px,10vw,76px);font-weight:1000;font-style:italic;line-height:.9}.speed small{font-size:11px;color:#ff5148}.times{font-size:11px;line-height:1.8}.damageBox{position:fixed;z-index:2;right:18px;bottom:18px;width:150px;text-shadow:0 2px 8px #000;font-size:11px}.damageTrack{height:8px;background:#ffffff55;border-radius:8px;overflow:hidden;margin-top:5px}.damageFill{height:100%;width:0;background:#42d17a;transition:width .2s,background .2s}.pitStatus{margin-top:6px;color:#ffd36b;font-weight:900;letter-spacing:1px}.label{position:fixed;z-index:2;top:65px;left:18px;font-size:11px;letter-spacing:2px;font-weight:900;text-shadow:0 2px 8px #000}.count{position:fixed;z-index:2;top:42%;left:50%;transform:translate(-50%,-50%);font-size:100px;font-weight:1000;font-style:italic;text-shadow:0 5px 20px #000}.msg{position:fixed;z-index:2;top:54%;left:50%;transform:translateX(-50%);letter-spacing:3px;font-size:12px;font-weight:bold;text-shadow:0 2px 8px #000}.help{position:fixed;z-index:2;right:18px;bottom:92px;font-size:10px;line-height:2;text-align:right;text-shadow:0 2px 5px #000}.touch{display:none;position:fixed;z-index:3;bottom:14px;left:12px;right:12px;justify-content:space-between}.touch div{display:flex;gap:8px}.touch button{min-width:58px;height:54px;border-radius:12px;border:1px solid #ffffff77;background:#142333dd;color:white;font-weight:900;touch-action:none}.touch #brake{background:#bd2929}.touch #gas{background:#16834c}.touch button{font-size:15px}.menuPanel{width:min(90vw,390px);padding:30px;background:linear-gradient(145deg,#17283a,#09121d);border:1px solid #ffffff44;border-radius:18px;text-align:center;box-shadow:0 20px 80px #0009}.menuPanel h1{font-size:34px;font-style:italic;margin:0 0 6px}.menuPanel h1 span{color:#ff4138}.menuPanel p{color:#b8c6d3;font-size:13px;line-height:1.7}.menuPanel button{width:100%;padding:15px;margin-top:10px;border:0;border-radius:9px;background:#df3030;color:white;font-weight:900;font-size:15px}.menuPanel .secondary{background:#34485c}.hint{font-size:11px!important;color:#8ea2b5!important}.overlay{position:fixed;z-index:5;inset:0;background:#000b;display:grid;place-items:center}.panel{width:min(88vw,350px);padding:28px;background:#101c29;border:1px solid #ffffff44;border-radius:16px;text-align:center}.panel button{width:100%;padding:13px;margin-top:8px;border:0;border-radius:8px;background:#d52e2e;color:#fff;font-weight:900}.hide{display:none!important}@media(pointer:coarse){.touch{display:flex}.help{display:none}.hud{bottom:88px}.damageBox{right:12px;bottom:150px}}@media(max-width:700px){.damageBox{right:12px;bottom:150px}.touch{display:flex}.help{display:none}.hud{bottom:88px}.top{padding:12px}.meta{gap:8px;font-size:10px}.label{top:58px;left:12px}.speed{font-size:52px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -287,8 +287,8 @@ function car(color,num){let g=new THREE.Group(),paint=new THREE.MeshStandardMate
  for(const side of [-1,1]){const plate=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.9),sideMat);plate.position.set(side*2.53,1.35,0);plate.rotation.y=side*Math.PI/2;g.add(plate)}
  scene.add(g);return g}
 const player={mesh:car(0xe12d2d,'24'),ang:Math.PI*1.5,lane:0,speed:0,lap:-1,prev:Math.PI*1.5,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0};
-const rivals=Array.from({length:7},(_,i)=>({mesh:car([0x1769aa,0xf0c52c,0xececec,0x20252b,0x15976a,0xd76a20,0x8653b9][i],String(3+i*4)),ang:Math.PI*1.5-(i+1)*.11,lane:(i%3-1)*4,laneTarget:(i%3-1)*4,speed:60+(i%3)*2,baseSpeed:60+(i%3)*2,damage:0,hitCooldown:0,think:0,repair:0,lap:0,prev:Math.PI*1.5-(i+1)*.11}));
-function pos(c){let a=cfg.a-17+c.lane,b=cfg.b-17+c.lane*.63,p=new THREE.Vector3(a*Math.cos(c.ang),0,b*Math.sin(c.ang));c.mesh.position.copy(p);let tangent=new THREE.Vector3(-a*Math.sin(c.ang),0,b*Math.cos(c.ang));c.mesh.rotation.y=Math.atan2(-tangent.z,tangent.x)+Math.PI/2}
+const rivals=Array.from({length:7},(_,i)=>({mesh:car([0x1769aa,0xf0c52c,0xececec,0x20252b,0x15976a,0xd76a20,0x8653b9][i],String(3+i*4)),ang:Math.PI*1.5-(i+1)*.11,lane:(i%2===0?-8:8),laneTarget:(i%2===0?-8:8),speed:0,baseSpeed:76+(i%4)*4,damage:0,hitCooldown:0,think:0,repair:0,lap:0,prev:Math.PI*1.5-(i+1)*.11}));
+function pos(c){let a=cfg.a-17+c.lane,b=cfg.b-17+c.lane,p=new THREE.Vector3(a*Math.cos(c.ang),0,b*Math.sin(c.ang));c.mesh.position.copy(p);let tangent=new THREE.Vector3(-a*Math.sin(c.ang),0,b*Math.cos(c.ang));c.mesh.rotation.y=Math.atan2(-tangent.z,tangent.x)+Math.PI/2}
 const keys={};let pitRequested=false;addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='p'&&!keys.p&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';}keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='p')keys.e=false});
 function hold(id,k){let b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))}hold('gas','w');hold('brake','s');hold('left','a');hold('right','d');hold('pit','e');
 let paused=false,go=false,cd=3,cdt=0,clock=0,lastFrame=performance.now(),raceStarted=false,raceOver=false,brakeSoundCooldown=0;
@@ -297,7 +297,7 @@ function effect(freq=120,duration=.16,type='square',volume=.055){if(!audioCtx)re
 function startEngineAudio(){try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineFilter=audioCtx.createBiquadFilter();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineFilter.type='lowpass';engineFilter.frequency.value=180;engineGain.gain.value=0.0001;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start()}audioCtx.resume()}catch(e){console.warn('Audio unavailable',e)}}
 const START_ANGLE=Math.PI*1.5;function crossedStart(prevAngle,nextAngle){return Math.floor((nextAngle-START_ANGLE)/(Math.PI*2))>Math.floor((prevAngle-START_ANGLE)/(Math.PI*2))}function norm(a){return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2)}function time(t){if(!isFinite(t))return '--:--.---';return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(3).padStart(6,'0')}
 function raceProgress(c){return c.lap+norm(c.ang-START_ANGLE)/(Math.PI*2)}
-function reset(){pitRequested=false;raceOver=false;paused=false;Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>Object.assign(r,{ang:START_ANGLE-(Math.floor(i/2)+1)*.115,lane:(i%2===0?3.2:-3.2),laneTarget:(i%2===0?3.2:-3.2),speed:r.baseSpeed,damage:0,hitCooldown:0,think:0,repair:0,lap:-1,prev:START_ANGLE-(Math.floor(i/2)+1)*.115}));pos(player);clock=0;go=false;cd=3;cdt=0;$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
+function reset(){pitRequested=false;raceOver=false;paused=false;Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,lap:-1,prev:ang})});Object.keys(keys).forEach(k=>keys[k]=false);pos(player);clock=0;go=false;cd=3;cdt=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
 function finishRace(){if(raceOver)return;raceOver=true;go=false;paused=true;const standings=[{name:'YOU · #24',...{lap:player.lap,progress:raceProgress(player)},isPlayer:true},...rivals.map((r,i)=>({name:'AI · #'+(3+i*4),lap:r.lap,progress:raceProgress(r),isPlayer:false}))].sort((a,b)=>b.progress-a.progress);const place=standings.findIndex(x=>x.isPlayer)+1;$('resultOverlay').classList.remove('hide');$('resultOverlay').innerHTML=`<div class="panel"><h2>RACE FINISHED</h2><p style="font-size:20px;font-weight:900;color:#ffd36b">${place===1?'🏆 1ST PLACE':'FINISH · P'+place+'/8'}</p><p>RACE TIME <b>${time(clock)}</b><br>BEST LAP <b>${time(player.best)}</b></p><div style="text-align:left;font-size:12px;line-height:2;margin:12px 0">${standings.map((x,i)=>`<div>${i+1}. ${x.name}${x.isPlayer?' · YOU':''}</div>`).join('')}</div><button id="resultRestart">RACE AGAIN</button><button id="resultToMenu" style="background:#182b3c">MAIN MENU</button></div>`;$('resultRestart').onclick=()=>{reset();raceStarted=true;paused=false;$('resultOverlay').classList.add('hide')};$('resultToMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('resultOverlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0}}
 
 function updateHUD(brake=false){
@@ -366,12 +366,12 @@ function tick(dt){
  player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,cfg.max*(1-player.damage/130));
  if(brake&&player.speed>8&&brakeSoundCooldown<=0){effect(180,.11,'triangle',.018);brakeSoundCooldown=.38}
  brakeSoundCooldown=Math.max(0,brakeSoundCooldown-dt);
- player.lane=THREE.MathUtils.clamp(player.lane+steer*17*THREE.MathUtils.lerp(.55,1,player.speed/cfg.max)*dt,-12,12);
- if(Math.abs(player.lane)>10&&player.speed>18){
+ player.lane=THREE.MathUtils.clamp(player.lane+steer*17*THREE.MathUtils.lerp(.55,1,player.speed/cfg.max)*dt ,-15.5,15.5);
+ if(Math.abs(player.lane)>16&&player.speed>18){
   player.damage=Math.min(100,player.damage+dt*2.8);
   if(player.wallCooldown<=0){effect(95,.12,'sawtooth',.025);player.wallCooldown=.8}
  }
- const a=cfg.a-17+player.lane,b=cfg.b-17+player.lane*.63;
+ const a=cfg.a-17+player.lane,b=cfg.b-17+player.lane;
  const r=Math.hypot(a*Math.sin(player.ang),b*Math.cos(player.ang));
  const draft=rivals.some(x=>Math.abs(norm(x.ang-player.ang))<.16&&Math.abs(x.lane-player.lane)<5)?6:0;
  player.ang+=(player.speed+draft)/r*dt;
@@ -392,55 +392,56 @@ function tick(dt){
  updateHUD(brake);
 }
 function updateRivalsAndCollisions(dt){
-// AI racecraft: plan a lane, leave room, and slow down when damaged.
-rivals.forEach((x,i)=>{
- x.think-=dt;x.hitCooldown=Math.max(0,x.hitCooldown-dt);
- if(x.think<=0){
-  x.think=.18+Math.random()*.12;
-  x.laneTarget=(i%3-1)*3.2;
-  const candidates=[...(player.pitMode?[]:[player]),...rivals.filter(y=>y!==x)];
-  let nearest=null,bestGap=Infinity;
-  for(const y of candidates){
-   const gap=norm(y.ang-x.ang);
-   if(gap>.015&&gap<.34&&gap<bestGap&&Math.abs(y.lane-x.lane)<8){nearest=y;bestGap=gap}
+ const cars=[player,...rivals];
+ rivals.forEach((x,i)=>{
+  x.think-=dt;x.hitCooldown=Math.max(0,x.hitCooldown-dt);
+  if(x.think<=0){
+   x.think=.12+Math.random()*.12;
+   let target=(i%3-1)*5.5,nearestAhead=null,nearestGap=Infinity;
+   for(const y of cars){
+    if(y===x||(y===player&&player.pitMode))continue;
+    const d=((y.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
+    const longitudinal=d*((cfg.a+cfg.b)*.5),lateral=y.lane-x.lane;
+    if(Math.abs(longitudinal)<18&&Math.abs(lateral)<7){
+     const options=[-1,1].map(side=>THREE.MathUtils.clamp(y.lane+side*7,-15,15));
+     const safe=options.find(lane=>!cars.some(z=>z!==x&&z!==y&&!(z===player&&player.pitMode)&&Math.abs((((z.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI)*((cfg.a+cfg.b)*.5))<12&&Math.abs(z.lane-lane)<5));
+     if(safe!==undefined)target=safe;
+     else if(longitudinal>0&&longitudinal<nearestGap){nearestAhead=y;nearestGap=longitudinal}
+    }
+    if(Math.abs(longitudinal)<10&&Math.abs(lateral)<5)target=THREE.MathUtils.clamp(x.lane+(x.lane<=y.lane?-7:7),-15,15);
+   }
+   if(nearestAhead&&nearestGap<10)x.speed=Math.min(x.speed,Math.max(35,nearestAhead.speed-3));
+   x.laneTarget=THREE.MathUtils.clamp(target,-15,15);
   }
-  if(nearest){
-   const side=x.lane<=nearest.lane? -1:1;
-   x.laneTarget=THREE.MathUtils.clamp(nearest.lane+side*6,-10,10);
-   if(bestGap<.09)x.speed=Math.min(x.speed,Math.max(30,nearest.speed-8));
-  }
-  // Give the player extra room instead of deliberately steering into them.
-  const playerGap=Math.abs(((player.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI);
-  if(!player.pitMode&&playerGap<.2&&Math.abs(player.lane-x.lane)<7){
-   const side=x.lane<=player.lane?-1:1;
-   x.laneTarget=THREE.MathUtils.clamp(player.lane+side*6,-10,10);
+  x.lane+=THREE.MathUtils.clamp(x.laneTarget-x.lane,-7*dt,7*dt);
+  x.damage=Math.max(0,x.damage-dt*.035);
+  const targetSpeed=x.baseSpeed*Math.max(.55,1-x.damage/170);
+  x.speed=THREE.MathUtils.clamp(x.speed+Math.min(30*dt,(targetSpeed-x.speed)*Math.min(1,dt*1.5)),0,targetSpeed);
+  const aa=cfg.a-17+x.lane,bb=cfg.b-17+x.lane,rr=Math.hypot(aa*Math.sin(x.ang),bb*Math.cos(x.ang));
+  x.ang+=(x.speed/rr)*dt;
+  if(crossedStart(x.prev,x.ang))x.lap++;x.prev=x.ang;pos(x);
+  if(Math.abs(x.lane)>16&&x.speed>20)x.damage=Math.min(100,x.damage+dt*1.8);
+ });
+ for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
+  const a=cars[i],b=cars[j];
+  if((a===player&&player.pitMode)||(b===player&&player.pitMode))continue;
+  if(a.hitCooldown>0||b.hitCooldown>0)continue;
+  const da=((b.ang-a.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
+  const longitudinal=da*((cfg.a+cfg.b)*.5),lateral=b.lane-a.lane;
+  if(Math.abs(longitudinal)<9.2&&Math.abs(lateral)<5.2&&a.speed>12&&b.speed>12){
+   const side=lateral===0?(i%2===0?1:-1):Math.sign(lateral);
+   a.lane=THREE.MathUtils.clamp(a.lane-side*1.8,-15,15);
+   b.lane=THREE.MathUtils.clamp(b.lane+side*1.8,-15,15);
+   a.speed*=.88;b.speed*=.88;a.damage=Math.min(100,a.damage+3);b.damage=Math.min(100,b.damage+3);
+   a.hitCooldown=.65;b.hitCooldown=.65;
+   if(a===player||b===player)effect(75,.18,'sawtooth',.06);
   }
  }
- x.lane+=THREE.MathUtils.clamp(x.laneTarget-x.lane,-5*dt,5*dt);
- const damageFactor=Math.max(.42,1-x.damage/155);
- const targetSpeed=x.baseSpeed*damageFactor;
- x.speed=THREE.MathUtils.lerp(x.speed,targetSpeed,.9*dt);
- const aa=cfg.a-17+x.lane,bb=cfg.b-17+x.lane*.63,rr=Math.hypot(aa*Math.sin(x.ang),bb*Math.cos(x.ang));
- x.ang+=(x.speed/rr)*dt;
- if(crossedStart(x.prev,x.ang))x.lap++;x.prev=x.ang;pos(x);
- if(Math.abs(x.lane)>10.5&&x.speed>20)x.damage=Math.min(100,x.damage+dt*1.8);
-});
-// Contact damage applies to both cars, with a short cooldown to prevent repeated instant hits.
-const cars=[player,...rivals];
-for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
- const a=cars[i],b=cars[j];
- if(a.hitCooldown>0||b.hitCooldown>0)continue;
- if(a.mesh.position.distanceTo(b.mesh.position)<4.8&&a.speed>20&&b.speed>20){
-  a.damage=Math.min(100,a.damage+6);b.damage=Math.min(100,b.damage+6);
-  a.speed*=.72;b.speed*=.72;a.hitCooldown=.9;b.hitCooldown=.9;
-  if(a===player||b===player)effect(75,.24,'sawtooth',.075);
- }
-}
 }
 
 const cameraForward=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraLook=new THREE.Vector3(),cameraOffset=new THREE.Vector3(0,13,0),lookOffset=new THREE.Vector3(0,2,0);
-function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){cdt+=dt;if(cdt>=1){cdt=0;cd--;$('count').textContent=cd>0?cd:cd===0?'GO!':'';setStartLights(cd>0?4-cd:cd===0?'green':0);if(cd<0){go=true;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){clock+=dt;tick(dt)}if(engineOsc&&audioCtx){engineOsc.frequency.setTargetAtTime(48+player.speed*1.35,audioCtx.currentTime,.08);engineFilter.frequency.setTargetAtTime(130+player.speed*5,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(raceStarted&&!paused&&!player.pitMode?0.035+player.speed/4000:0.0001,audioCtx.currentTime,.12)}cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}renderer.render(scene,camera)}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){cdt+=dt;if(cdt>=1){cdt=0;cd--;$('count').textContent=cd>0?cd:cd===0?'GO!':'';setStartLights(cd>0?3-cd:cd===0?'green':0);if(cd===0){go=true;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){clock+=dt;tick(dt)}if(engineOsc&&audioCtx){engineOsc.frequency.setTargetAtTime(48+player.speed*1.35,audioCtx.currentTime,.08);engineFilter.frequency.setTargetAtTime(130+player.speed*5,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(raceStarted&&!paused&&!raceOver&&!player.pitMode?0.035+player.speed/4000:0.0001,audioCtx.currentTime,.12)}cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-27).add(cameraOffset);camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,12).add(lookOffset);camera.lookAt(cameraLook)}renderer.render(scene,camera)}
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};$('startRace').onclick=()=>{startEngineAudio();raceStarted=true;reset();$('mainMenu').classList.add('hide')};let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก | มือถือ: GAS, BRAKE และปุ่มเลี้ยว':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false)});document.addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(keys).forEach(k=>keys[k]=false)});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
