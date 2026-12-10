@@ -48,11 +48,21 @@ try {
   }
 
   await page.click('#startRace');
-  await page.waitForFunction(
-    () => document.querySelector('#mainMenu')?.classList.contains('hide'),
-    null,
-    { timeout: 10000 }
-  );
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('#mainMenu')?.classList.contains('hide'),
+      null,
+      { timeout: 10000 }
+    );
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      mainMenuClass: document.querySelector('#mainMenu')?.className,
+      countText: document.querySelector('#count')?.textContent,
+      modelHint: document.querySelector('#modelHint')?.textContent,
+      pitStatus: document.querySelector('#pitStatus')?.textContent
+    }));
+    throw new Error('Race start did not complete: ' + JSON.stringify(diagnostics) + ' console=' + JSON.stringify(errors));
+  }
 
   const countdownTrace = [];
   for (const expected of ['3', '2', '1', 'GO!']) {
