@@ -1,0 +1,60 @@
+name: Add Red Bull Ring model for GitHub Pages
+
+on:
+  push:
+    branches:
+      - fix/serve-rbr-model-from-pages
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Download and verify original model
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_PATH="assets/redbull-ring-2025-layout.glb"
+          MODEL_URL="https://github.com/Fezxt2/nascar-browser-racing/releases/download/rbr-model-v1/redbull_ring_2025_layout.1.glb"
+          EXPECTED_SIZE="59623428"
+          EXPECTED_SHA256="d63208aa16947c9d44b24ed5ca8b8611b8f471034ab64ce8443adb1644738956"
+
+          mkdir -p assets
+          if [ -s "$MODEL_PATH" ]; then
+            echo "Model already exists; checking checksum."
+          else
+            curl --fail --location --retry 4 --retry-delay 3 --output "$MODEL_PATH" "$MODEL_URL"
+          fi
+
+          ACTUAL_SIZE="$(stat -c '%s' "$MODEL_PATH")"
+          if [ "$ACTUAL_SIZE" != "$EXPECTED_SIZE" ]; then
+            echo "Unexpected model size: $ACTUAL_SIZE"
+            exit 1
+          fi
+
+          echo "$EXPECTED_SHA256  $MODEL_PATH" | sha256sum --check -
+
+      - name: Commit model to Pages source
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_PATH="assets/redbull-ring-2025-layout.glb"
+          if git ls-files --error-unmatch "$MODEL_PATH" >/dev/null 2>&1; then
+            echo "Model is already tracked."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$MODEL_PATH"
+          git commit -m "Add original Red Bull Ring 2025 model for Pages"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
