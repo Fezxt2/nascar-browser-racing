@@ -400,7 +400,7 @@ function updateRivalsAndCollisions(dt){
    if(x.pitPhase==='in'){x.speed=22;x.mesh.position.x=THREE.MathUtils.lerp(x.mesh.position.x,0,Math.min(1,dt*3));x.mesh.position.z+=x.speed*dt;if(x.mesh.position.z>=-159){x.mesh.position.z=-159;x.speed=0;x.pitPhase='repair';x.pitTimer=0}}
    else if(x.pitPhase==='repair'){x.speed=0;x.pitTimer+=dt;x.damage=Math.max(0,x.damage-25*dt);if(x.pitTimer>=4)x.pitPhase='out'}
    else if(x.pitPhase==='out'){x.speed=22;x.mesh.position.z-=x.speed*dt;if(x.mesh.position.z<=-188){x.pitPhase=null;x.ang=START_ANGLE;x.prev=START_ANGLE;x.lane=-8;x.speed=58;pos(x)}}
-   continue;
+   return;
   }
   x.pitCooldown=Math.max(0,x.pitCooldown-dt);
   if(x.think<=0){
