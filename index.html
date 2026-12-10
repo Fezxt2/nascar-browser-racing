@@ -372,7 +372,7 @@ function tickRedBullRing(dt,throttle,brake,steer){
   pos(player);updateRedBullAI(dt);updateHUD(dt,brake);return;
  }
  const old=player.routeProgress;player.routeProgress+=player.speed*dt/rbrTrackLength;if(advanceRbrLap(player,old,player.routeProgress))return;
- const u=((player.routeProgress%1)+1)%1;if(pitRequested&&u>.94&&u<.965){pitRequested=false;player.pitMode=true;player.pitPhase='in';player.pitProgress=0;player.repair=0;$('pitStatus').textContent='PIT ENTRY · AUTO SPEED LIMIT'}
+ const previousU=((old%1)+1)%1,u=((player.routeProgress%1)+1)%1;if(pitRequested&&previousU<.94&&u>=.94){pitRequested=false;player.pitMode=true;player.pitPhase='in';player.pitProgress=0;player.repair=0;$('pitStatus').textContent='PIT ENTRY · AUTO SPEED LIMIT'}
  pos(player);updateRedBullAI(dt);
  const cars=[player,...rivals];for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if((a===player&&player.pitMode)||(b===player&&player.pitMode))continue;let gap=(b.routeProgress-a.routeProgress)*rbrTrackLength;gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
  if(Math.abs(gap)<8&&Math.abs(a.lane-b.lane)<3.9&&a.speed>10&&b.speed>10&&a.hitCooldown<=0&&b.hitCooldown<=0){a.speed*=.9;b.speed*=.9;a.lane=THREE.MathUtils.clamp(a.lane-.35,-1.35,1.35);b.lane=THREE.MathUtils.clamp(b.lane+.35,-1.35,1.35);if(!diff.noDamage){a.damage=Math.min(100,a.damage+2);b.damage=Math.min(100,b.damage+2)}a.hitCooldown=.7;b.hitCooldown=.7;if(a===player||b===player)effect(75,.15,'sawtooth',.05)}}
