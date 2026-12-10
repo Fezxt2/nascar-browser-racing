@@ -49,6 +49,7 @@ function applyMap(){
  scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);
  scene.fog.near=rbr?650:500;scene.fog.far=rbr?1900:1400;
  sun.intensity=night?0.55:2;sun.color.setHex(night?0x9bbcff:0xffffff);hemisphere.intensity=night?0.35:2;
+ renderer.shadowMap.enabled=!rbr;sun.castShadow=!rbr;
  if(typeof daytonaCourseGroup!=='undefined')daytonaCourseGroup.visible=!rbr;
  if(typeof stadiumModel!=='undefined')stadiumModel.visible=!rbr;
  if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
@@ -342,7 +343,7 @@ async function loadRedBullModel(){
    const scale=Number(rbrRouteData.scale)||.72,origin=rbrRouteData.origin||[0,0,0];
    redBullModelRoot.scale.setScalar(scale);
    redBullModelRoot.position.set(-origin[0]*scale,-origin[1]*scale,-origin[2]*scale);
-   gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true}});
+   gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false}});
    redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);
    redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
    $('modelHint').textContent='โหลดโมเดล 3D ต้นฉบับสำเร็จ';

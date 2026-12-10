@@ -17,6 +17,14 @@ const browser = await chromium.launch({
 
 try {
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
+    window.__rbrAnimationFrames = 0;
+    window.requestAnimationFrame = callback => nativeRequestAnimationFrame(time => {
+      window.__rbrAnimationFrames += 1;
+      callback(time);
+    });
+  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
@@ -47,11 +55,27 @@ try {
     { timeout: 10000 }
   );
 
-  await page.waitForFunction(
-    () => document.querySelector('#count')?.classList.contains('hide'),
-    null,
-    { timeout: 12000 }
-  );
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('#count')?.classList.contains('hide'),
+      null,
+      { timeout: 12000 }
+    );
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      animationFrames: window.__rbrAnimationFrames,
+      mainMenuClass: document.querySelector('#mainMenu')?.className,
+      countText: document.querySelector('#count')?.textContent,
+      countClass: document.querySelector('#count')?.className,
+      speed: document.querySelector('#speed')?.textContent,
+      lap: document.querySelector('#lap')?.textContent,
+      currentTime: document.querySelector('#currentTime')?.textContent,
+      modelHint: document.querySelector('#modelHint')?.textContent,
+      pitStatus: document.querySelector('#pitStatus')?.textContent,
+      hidden: document.hidden
+    }));
+    throw new Error('Countdown did not advance: ' + JSON.stringify(diagnostics) + ' console=' + JSON.stringify(errors));
+  }
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', {
     key: 'w', bubbles: true, cancelable: true
   })));
