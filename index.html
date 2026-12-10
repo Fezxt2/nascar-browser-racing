@@ -30,7 +30,7 @@ sun.shadow.bias = -0.00015;
 const cfg = { a: 340, b: 210, ia: 304, ib: 174, laps: 5, max: 96 };
 let selectedDifficulty='easy',selectedMap='day';
 const difficultySettings={easy:{playerMax:.68,aiMax:.72,noDamage:true},medium:{playerMax:1,aiMax:1,noDamage:false},hard:{playerMax:1,aiMax:1,noDamage:false}};
-function applyMap(){const night=selectedMap==='night';scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);sun.intensity=night?.55:2;sun.color.setHex(night?0x9bbcff:0xffffff);}
+function applyMap(){const night=selectedMap==='night';scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);sun.intensity = night ? 0.55 : 2;sun.color.setHex(night?0x9bbcff:0xffffff);}
 
 function buildDaytonaStadium() {
   const stadium = new THREE.Group();
@@ -426,7 +426,7 @@ function updateRivalsAndCollisions(dt){
   }
   x.pitCooldown=Math.max(0,x.pitCooldown-dt);
   if(x.think<=0){
-   x.think=.12+Math.random()*.12;
+   x.think=selectedDifficulty==='hard'?.06+Math.random()*.06:.12+Math.random()*.12;
    let target=(i%3-1)*5.5,nearestAhead=null,nearestGap=Infinity;
    for(const y of cars){
     if(y===x||(y===player&&player.pitMode))continue;
@@ -443,7 +443,7 @@ function updateRivalsAndCollisions(dt){
    if(nearestAhead&&nearestGap<10)x.speed=Math.min(x.speed,Math.max(35,nearestAhead.speed-3));
    x.laneTarget=THREE.MathUtils.clamp(target,-15,15);
   }
-  x.lane+=THREE.MathUtils.clamp(x.laneTarget-x.lane,-7*dt,7*dt);
+  x.lane+=THREE.MathUtils.clamp(x.laneTarget-x.lane,-(selectedDifficulty==='hard'?11:7)*dt,(selectedDifficulty==='hard'?11:7)*dt);
   x.damage=Math.max(0,x.damage-dt*.035);
   const aiScale=difficultySettings[selectedDifficulty].aiMax;
   const targetSpeed=selectedDifficulty==='hard'?Math.min(cfg.max,Math.max(player.speed,x.baseSpeed*.9)):x.baseSpeed*aiScale*Math.max(.55,1-x.damage/170);
