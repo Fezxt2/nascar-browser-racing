@@ -16,7 +16,7 @@ const browser = await chromium.launch({
 });
 
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   await page.addInitScript(() => {
     const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
     window.__rbrAnimationFrames = 0;
@@ -43,7 +43,6 @@ try {
     null,
     { timeout: 180000 }
   );
-
   if (modelResponseStatus !== 200) {
     throw new Error('Expected same-origin GLB response 200; got ' + modelResponseStatus);
   }
@@ -55,54 +54,56 @@ try {
     { timeout: 10000 }
   );
 
-  try {
+  const countdownTrace = [];
+  for (const expected of ['3', '2', '1', 'GO!']) {
     await page.waitForFunction(
-      () => document.querySelector('#count')?.classList.contains('hide'),
-      null,
-      { timeout: 12000 }
+      value => document.querySelector('#count')?.textContent === value,
+      expected,
+      { timeout: 8000 }
     );
-  } catch (error) {
-    const diagnostics = await page.evaluate(() => ({
-      animationFrames: window.__rbrAnimationFrames,
-      mainMenuClass: document.querySelector('#mainMenu')?.className,
-      countText: document.querySelector('#count')?.textContent,
-      countClass: document.querySelector('#count')?.className,
-      speed: document.querySelector('#speed')?.textContent,
-      lap: document.querySelector('#lap')?.textContent,
-      currentTime: document.querySelector('#currentTime')?.textContent,
-      modelHint: document.querySelector('#modelHint')?.textContent,
-      pitStatus: document.querySelector('#pitStatus')?.textContent,
-      hidden: document.hidden
-    }));
-    throw new Error('Countdown did not advance: ' + JSON.stringify(diagnostics) + ' console=' + JSON.stringify(errors));
+    countdownTrace.push(expected);
   }
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', {
-    key: 'w', bubbles: true, cancelable: true
-  })));
+  await page.waitForFunction(
+    () => document.querySelector('#count')?.classList.contains('hide'),
+    null,
+    { timeout: 8000 }
+  );
+
+  await page.keyboard.down('w');
   await page.waitForFunction(
     () => Number.parseInt(document.querySelector('#speed')?.textContent || '0', 10) > 0,
     null,
-    { timeout: 6000 }
+    { timeout: 8000 }
   );
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', {
-    key: 'w', bubbles: true, cancelable: true
-  })));
+  await page.waitForTimeout(1200);
+  const speedWhileAccelerating = Number.parseInt(await page.locator('#speed').innerText(), 10);
+  if (speedWhileAccelerating <= 0) {
+    throw new Error('Player speed stayed at zero while accelerating');
+  }
 
-  const speed = await page.locator('#speed').innerText();
+  await page.keyboard.down('a');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('a');
+  await page.keyboard.up('w');
+
   const diagnostics = await page.evaluate(() => ({
     lap: document.querySelector('#lap')?.textContent,
+    position: document.querySelector('#pos')?.textContent,
     currentTime: document.querySelector('#currentTime')?.textContent,
     modelHint: document.querySelector('#modelHint')?.textContent,
-    pitStatus: document.querySelector('#pitStatus')?.textContent
+    pitStatus: document.querySelector('#pitStatus')?.textContent,
+    animationFrames: window.__rbrAnimationFrames
   }));
-  if (Number.parseInt(speed, 10) <= 0) {
-    throw new Error('Player speed stayed at zero: ' + JSON.stringify(diagnostics));
+
+  if (errors.length) {
+    throw new Error('Browser console errors: ' + JSON.stringify(errors));
   }
 
   console.log(JSON.stringify({
     result: 'PASS',
     glbResponseStatus: modelResponseStatus,
-    playerSpeedAfterThrottle: speed,
+    countdownTrace,
+    speedWhileAccelerating,
     diagnostics,
     browserConsoleErrors: errors,
     title: await page.title()
