@@ -358,8 +358,24 @@ async function loadRedBullModel(){
  return redBullModelPromise;
 }
 const rbrPitMaterial=new THREE.MeshStandardMaterial({color:0x292f35,roughness:1,side:THREE.DoubleSide});
-function rbrTrackPosition(u,lane=0){const w=((u%1)+1)%1,p=rbrCurve.getPointAt(w),t=rbrCurve.getTangentAt(w).setY(0).normalize();return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane)}
-function rbrTrackTangent(u){return rbrCurve.getTangentAt(((u%1)+1)%1).setY(0).normalize()}
+// Smooth small extraction irregularities in the closed route before building the racing spline.
+function smoothClosedRoute(points){
+ const weights=[1,2,3,2,1],half=2,total=weights.reduce((a,b)=>a+b,0);
+ return points.map((point,i)=>{
+  const out=new THREE.Vector3(0,0,0);
+  for(let k=-half;k<=half;k++)out.addScaledVector(points[(i+k+points.length)%points.length],weights[k+half]/total);
+  return out;
+ });
+}
+function rbrTrackTangent(u){
+ const w=((u%1)+1)%1,delta=.002;
+ const before=rbrCurve.getPointAt((w-delta+1)%1),after=rbrCurve.getPointAt((w+delta)%1);
+ return after.sub(before).setY(0).normalize();
+}
+function rbrTrackPosition(u,lane=0){
+ const w=((u%1)+1)%1,p=rbrCurve.getPointAt(w),t=rbrTrackTangent(w);
+ return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane);
+}
 function addTrackRibbon(parent,curve,width,segments,material){
  const positions=[],indices=[];
  for(let i=0;i<=segments;i++){const p=curve.getPointAt(i/segments),t=curve.getTangentAt(i/segments).setY(0).normalize(),side=new THREE.Vector3(-t.z,0,t.x),left=p.clone().addScaledVector(side,width/2),right=p.clone().addScaledVector(side,-width/2);left.y+=.12;right.y+=.12;positions.push(left.x,left.y,left.z,right.x,right.y,right.z);if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,c,b,b,c,d)}}
@@ -370,7 +386,7 @@ async function initializeRbrRoute(){
  const response=await fetch('./assets/redbull-ring-route.json');
  if(!response.ok)throw new Error('Could not load Red Bull Ring route data (HTTP '+response.status+')');
  const data=await response.json();
- const centerline=decodeRbrRoute(data);
+ const centerline=smoothClosedRoute(decodeRbrRoute(data));
  const curve=new THREE.CatmullRomCurve3(centerline,true,'centripetal',.5);
  curve.arcLengthDivisions=2400;curve.updateArcLengths();
  const trackLength=curve.getLength();
