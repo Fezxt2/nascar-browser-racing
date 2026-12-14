@@ -53,7 +53,7 @@ function getBaseSpeedLimit(){return (selectedMap==='redbull'?92:cfg.max)*difficu
 function getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}
 function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
 function shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}
-function updateAutomaticGear(){if(selectedGearbox!=='auto')return;while(currentGear<5&&player.speed>=getGearSpeedLimit(currentGear)*.90)currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
+function updateAutomaticGear(){if(selectedGearbox!=='auto'||player.pitMode)return;while(currentGear<5&&player.speed>=getGearSpeedLimit(currentGear)*.90)currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
 function applyMap(){
  const night=selectedMap==='night',rbr=selectedMap==='redbull';
  scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);
