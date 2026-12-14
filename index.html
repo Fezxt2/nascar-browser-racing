@@ -585,7 +585,7 @@ function tick(dt){
  }
  const diff=difficultySettings[selectedDifficulty];
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);
- updateAutomaticGear();const gearLimit=Math.min(cfg.max*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-120;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,gearLimit);
+ updateAutomaticGear();const gearLimit=Math.min(cfg.max*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-120;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
  if(brake&&player.speed>8&&brakeSoundCooldown<=0){effect(180,.11,'triangle',.018);brakeSoundCooldown=.38}
  brakeSoundCooldown=Math.max(0,brakeSoundCooldown-dt);
  player.lane=THREE.MathUtils.clamp(player.lane+steer*17*THREE.MathUtils.lerp(.55,1,player.speed/cfg.max)*dt ,-15.5,15.5);
