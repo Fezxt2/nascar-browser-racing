@@ -82,10 +82,24 @@ try {
     { timeout: 8000 }
   );
   const aiGridStart = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
-  await page.waitForTimeout(1800);
+  // SwiftShader can render very slowly in CI. Wait for simulation progress instead
+  // of assuming 1.8 seconds of wall-clock time equals enough game-loop frames.
+  await page.waitForFunction(
+    start => {
+      const end = window.__NBR_TEST__?.().rivals || [];
+      return end.length === 7 &&
+        end.filter((car, index) =>
+          car.speed > 8 && car.routeProgress > start[index].routeProgress + 0.00005
+        ).length >= 6;
+    },
+    aiGridStart,
+    { timeout: 30000, polling: 250 }
+  );
   const aiGridEnd = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
   if (aiGridStart.length !== 7 || aiGridEnd.length !== 7 ||
-      aiGridEnd.filter((car, index) => car.speed > 8 && car.routeProgress > aiGridStart[index].routeProgress).length < 6) {
+      aiGridEnd.filter((car, index) =>
+        car.speed > 8 && car.routeProgress > aiGridStart[index].routeProgress + 0.00005
+      ).length < 6) {
     throw new Error('Red Bull Ring AI grid is not advancing: ' + JSON.stringify({ start: aiGridStart, end: aiGridEnd }));
   }
   await page.keyboard.press('e');
