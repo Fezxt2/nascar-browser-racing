@@ -143,9 +143,6 @@ try {
 
   const diagnostics = await page.evaluate(() => ({
     testState: window.__NBR_TEST__?.(),
-    manualGearUp,
-    manualGearDown,
-    automaticGear,
     lap: document.querySelector('#lap')?.textContent,
     position: document.querySelector('#pos')?.textContent,
     currentTime: document.querySelector('#currentTime')?.textContent,
