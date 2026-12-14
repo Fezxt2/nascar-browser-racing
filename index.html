@@ -61,7 +61,7 @@ function updateRPMHUD(dt=0){
  if(value)value.textContent=String(rpm).padStart(4,'0');
  if(fill){fill.style.width=pct+'%';fill.style.background=rpm>=SHIFT_WARNING_RPM?'#ff5148':rpm>=6000?'#f0b638':'#42d17a'}
  shiftWarningActive=selectedGearbox==='manual'&&rpm>=SHIFT_WARNING_RPM&&currentGear<5;
- limiterActive=!!(go&&!paused&&!raceOver&&!player.pitMode&&(keys.w||keys.arrowup)&&rpm>=REDLINE_RPM-120);
+ limiterActive=!!(go&&!paused&&!raceOver&&!player.pitMode&&(keys.w||keys.arrowup)&&rpm>=REDLINE_RPM-200);
  if(warning){warning.classList.toggle('limiter',limiterActive);warning.textContent=limiterActive?'REV LIMITER · SHIFT NOW':shiftWarningActive?'▲ SHIFT UP NOW':''}
  limiterPulseCooldown=Math.max(0,limiterPulseCooldown-dt);
  if(limiterActive&&limiterPulseCooldown<=0){effect(125,.075,'square',.035);limiterPulseCooldown=.16}
@@ -469,7 +469,7 @@ function updateRedBullAI(dt){
 }
 function tickRedBullRing(dt,throttle,brake,steer){
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);
- const diff=difficultySettings[selectedDifficulty];updateAutomaticGear();const gearLimit=Math.min(92*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-120;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130)*playerSpeedFactor():-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
+ const diff=difficultySettings[selectedDifficulty];updateAutomaticGear();const gearLimit=Math.min(92*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-200;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130)*playerSpeedFactor():-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
  if(cautionTimer>0)player.speed=Math.min(player.speed,42);player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>1.4&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
  if(player.pitMode){
   if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
@@ -585,7 +585,7 @@ function tick(dt){
  }
  const diff=difficultySettings[selectedDifficulty];
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);
- updateAutomaticGear();const gearLimit=Math.min(cfg.max*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-120;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
+ updateAutomaticGear();const gearLimit=Math.min(cfg.max*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-200;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
  if(brake&&player.speed>8&&brakeSoundCooldown<=0){effect(180,.11,'triangle',.018);brakeSoundCooldown=.38}
  brakeSoundCooldown=Math.max(0,brakeSoundCooldown-dt);
  player.lane=THREE.MathUtils.clamp(player.lane+steer*17*THREE.MathUtils.lerp(.55,1,player.speed/cfg.max)*dt ,-15.5,15.5);
