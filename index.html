@@ -44,9 +44,17 @@ sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.00015;
 const cfg = { a: 340, b: 210, ia: 304, ib: 174, laps: 5, max: 96 };
-let selectedDifficulty='easy',selectedMap='day',selectedGearbox='auto';\nlet currentGear=1;\nconst GEAR_SPEED_RATIOS=[0,.23,.42,.61,.80,1];\nconst GEAR_POWER=[0,1.42,1.18,1,.86,.74];
+let selectedDifficulty='easy',selectedMap='day',selectedGearbox='auto';
+let currentGear=1;
+const GEAR_SPEED_RATIOS=[0,.23,.42,.61,.80,1];
+const GEAR_POWER=[0,1.42,1.18,1,.86,.74];
 const difficultySettings={easy:{playerMax:.68,aiMax:.72,noDamage:true},medium:{playerMax:1,aiMax:1,noDamage:false},hard:{playerMax:1,aiMax:1,noDamage:false}};
-function getBaseSpeedLimit(){return (selectedMap==='redbull'?92:cfg.max)*difficultySettings[selectedDifficulty].playerMax*(1-player.damage/130)}\nfunction getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}\nfunction updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}\nfunction shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}\nfunction updateAutomaticGear(){if(selectedGearbox!=='auto')return;while(currentGear<5&&player.speed>=getGearSpeedLimit(currentGear)*.90)currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}\nfunction applyMap(){
+function getBaseSpeedLimit(){return (selectedMap==='redbull'?92:cfg.max)*difficultySettings[selectedDifficulty].playerMax*(1-player.damage/130)}
+function getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}
+function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
+function shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}
+function updateAutomaticGear(){if(selectedGearbox!=='auto')return;while(currentGear<5&&player.speed>=getGearSpeedLimit(currentGear)*.90)currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
+function applyMap(){
  const night=selectedMap==='night',rbr=selectedMap==='redbull';
  scene.background.setHex(night?0x071426:0x9bc5e0);scene.fog.color.setHex(night?0x071426:0x9bc5e0);
  scene.fog.near=rbr?650:500;scene.fog.far=rbr?1900:1400;
@@ -483,7 +491,8 @@ function updateHUD(dt,brake=false){
  put('damageText',Math.round(player.damage)+'%');
  $('damageFill').style.width=player.damage+'%';
  $('damageFill').style.background=player.damage>70?'#e43b35':player.damage>35?'#f0b638':'#42d17a';
- put('speed',String(Math.round(player.speed*3.6)).padStart(3,'0'));\n updateGearHUD();
+ put('speed',String(Math.round(player.speed*3.6)).padStart(3,'0'));
+ updateGearHUD();
  put('best',time(player.best));
  put('last',time(player.last));
  put('currentTime',time(clock-player.lapStart));
@@ -645,7 +654,9 @@ if(new URLSearchParams(location.search).get('test')==='1'){
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
 $('mapSelect').onchange=async e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='redbull'){const ready=await loadRedBullModel();if(ready){applyMap();pos(player);rivals.forEach(pos)}}};
-document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.onclick=()=>{selectedDifficulty=btn.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('selected',x===btn));$('difficultyHint').textContent=selectedDifficulty==='easy'?'รถขับช้าลง · ไม่มีดาเมจจากการชน · ไม่ต้องเข้า Pit':selectedDifficulty==='medium'?'ความเร็วปกติ · มีดาเมจและการซ่อมใน Pit':'AI ขับเร็วเท่ารถคุณ · เปลี่ยนไลน์และแซงอย่างดุดัน'});\ndocument.querySelectorAll('[data-gearbox]').forEach(btn=>btn.onclick=()=>{selectedGearbox=btn.dataset.gearbox;currentGear=1;document.querySelectorAll('[data-gearbox]').forEach(x=>x.classList.toggle('selected',x===btn));$('gearboxHint').textContent=selectedGearbox==='auto'?'เกียร์อัตโนมัติ · ระบบเลือกเกียร์ตามความเร็ว':'เกียร์ธรรมดา · กด E เพิ่มเกียร์ และ Q ลดเกียร์';updateGearHUD()});\n$('gearDown').onclick=()=>shiftGear(-1);$('gearUp').onclick=()=>shiftGear(1);
+document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.onclick=()=>{selectedDifficulty=btn.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('selected',x===btn));$('difficultyHint').textContent=selectedDifficulty==='easy'?'รถขับช้าลง · ไม่มีดาเมจจากการชน · ไม่ต้องเข้า Pit':selectedDifficulty==='medium'?'ความเร็วปกติ · มีดาเมจและการซ่อมใน Pit':'AI ขับเร็วเท่ารถคุณ · เปลี่ยนไลน์และแซงอย่างดุดัน'});
+document.querySelectorAll('[data-gearbox]').forEach(btn=>btn.onclick=()=>{selectedGearbox=btn.dataset.gearbox;currentGear=1;document.querySelectorAll('[data-gearbox]').forEach(x=>x.classList.toggle('selected',x===btn));$('gearboxHint').textContent=selectedGearbox==='auto'?'เกียร์อัตโนมัติ · ระบบเลือกเกียร์ตามความเร็ว':'เกียร์ธรรมดา · กด E เพิ่มเกียร์ และ Q ลดเกียร์';updateGearHUD()});
+$('gearDown').onclick=()=>shiftGear(-1);$('gearUp').onclick=()=>shiftGear(1);
 applyMap();
 $('startRace').onclick=async()=>{
  startEngineAudio();
