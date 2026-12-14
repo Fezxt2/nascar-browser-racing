@@ -22,8 +22,8 @@ import * as THREE from 'three';
 let rbrRouteData=null,rbrCurve=null,rbrTrackLength=0,rbrPitCurve=null,rbrPitLength=0;
 let rbrCollisionCount=0;
 // Road-width fit: Object_34 median width 7.93 game units; car tire envelope ~4.77.
-// Allow a wider racing lane while keeping player and AI offsets within ±3.5.
-const RBR_LANE_LIMIT=3.5;
+// Keep the car center within ±1.5 so the ~4.77-unit tire envelope stays on the ~7.93-unit road.
+const RBR_LANE_LIMIT=1.5;
 function decodeRbrRoute(data){
  if(!data||typeof data.delta_i16_le_b64!=='string'||!Number.isFinite(Number(data.precision))||!Number.isInteger(data.count))throw new Error('Invalid Red Bull Ring route data');
  const bytes=Uint8Array.from(atob(data.delta_i16_le_b64),c=>c.charCodeAt(0));
@@ -362,15 +362,7 @@ async function loadRedBullModel(){
  return redBullModelPromise;
 }
 const rbrPitMaterial=new THREE.MeshStandardMaterial({color:0x292f35,roughness:1,side:THREE.DoubleSide});
-// Smooth small extraction irregularities in the closed route before building the racing spline.
-function smoothClosedRoute(points){
- const weights=[1,2,3,2,1],half=2,total=weights.reduce((a,b)=>a+b,0);
- return points.map((point,i)=>{
-  const out=new THREE.Vector3(0,0,0);
-  for(let k=-half;k<=half;k++)out.addScaledVector(points[(i+k+points.length)%points.length],weights[k+half]/total);
-  return out;
- });
-}
+// Keep the extracted centerline unchanged: smoothing displaced it outside the measured road mesh.
 function rbrTrackTangent(u){
  const w=((u%1)+1)%1,delta=.002;
  const before=rbrCurve.getPointAt((w-delta+1)%1),after=rbrCurve.getPointAt((w+delta)%1);
@@ -390,7 +382,7 @@ async function initializeRbrRoute(){
  const response=await fetch('./assets/redbull-ring-route.json');
  if(!response.ok)throw new Error('Could not load Red Bull Ring route data (HTTP '+response.status+')');
  const data=await response.json();
- const centerline=smoothClosedRoute(decodeRbrRoute(data));
+ const centerline=decodeRbrRoute(data);
  const curve=new THREE.CatmullRomCurve3(centerline,true,'centripetal',.5);
  curve.arcLengthDivisions=2400;curve.updateArcLengths();
  const trackLength=curve.getLength();
@@ -415,17 +407,35 @@ function rbrRaceProgress(c){return c.routeProgress}
 function advanceRbrLap(c,oldP,newP){if(Math.floor(newP)>Math.floor(oldP)){c.lap++;if(c===player){if(c.lap>=1){c.last=clock-c.lapStart;c.best=Math.min(c.best,c.last)}c.lapStart=clock;if(c.lap>=cfg.laps){finishRace();return true}}}return false}
 function updateRedBullAI(dt){
  const cars=[player,...rivals];
- rivals.forEach((r,i)=>{r.think-=dt;r.hitCooldown=Math.max(0,r.hitCooldown-dt);if(r.think<=0){r.think=selectedDifficulty==='hard'?.08+Math.random()*.08:.14+Math.random()*.12;let target=(i%3-1)*2.3;
- for(const other of cars){if(other===r||(other===player&&player.pitMode))continue;let gap=(other.routeProgress-r.routeProgress)*rbrTrackLength;gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
- if(gap>0&&gap<18&&Math.abs(other.lane-r.lane)<4.4){const candidates=[-3,3].sort((a,b)=>Math.abs(a-r.lane)-Math.abs(b-r.lane));const safe=candidates.find(v=>!cars.some(z=>z!==r&&z!==other&&!(z===player&&player.pitMode)&&Math.abs((((z.routeProgress-r.routeProgress)*rbrTrackLength+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2)<12&&Math.abs(z.lane-v)<4.0));if(safe!==undefined)target=safe}}
- r.laneTarget=THREE.MathUtils.clamp(target,-RBR_LANE_LIMIT,RBR_LANE_LIMIT)}
- r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-4.5*dt,4.5*dt);
- const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),targetSpeed=Math.min(base,cornerSpeed);
- r.speed=THREE.MathUtils.clamp(r.speed+(targetSpeed-r.speed)*Math.min(1,dt*1.5),0,targetSpeed);const old=r.routeProgress;r.routeProgress+=r.speed*dt/rbrTrackLength;r.damage=Math.max(0,r.damage-dt*.03);if(advanceRbrLap(r,old,r.routeProgress))return;pos(r)});
+ rivals.forEach((r,i)=>{
+  r.think-=dt;
+  r.hitCooldown=Math.max(0,r.hitCooldown-dt);
+  let followSpeed=Infinity;
+  // The measured asphalt width cannot safely fit two cars side-by-side.
+  // Keep AI in staggered lanes and have it follow rather than force an unsafe pass.
+  for(const other of cars){
+   if(other===r||(other===player&&player.pitMode)||other.pitMode)continue;
+   let gap=(other.routeProgress-r.routeProgress)*rbrTrackLength;
+   gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
+   if(gap>0&&gap<18&&Math.abs(other.lane-r.lane)<4.4){
+    followSpeed=Math.min(followSpeed,Math.max(0,other.speed-(gap<8?5:2)));
+   }
+  }
+  if(r.think<=0){
+   r.think=selectedDifficulty==='hard'?.08+Math.random()*.08:.14+Math.random()*.12;
+   r.laneTarget=(i%2===0?-1:1)*1.1;
+  }
+  r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-2.5*dt,2.5*dt);
+  const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),targetSpeed=Math.min(base,cornerSpeed,followSpeed);
+  r.speed=THREE.MathUtils.clamp(r.speed+(targetSpeed-r.speed)*Math.min(1,dt*1.5),0,targetSpeed);
+  const old=r.routeProgress;r.routeProgress+=r.speed*dt/rbrTrackLength;r.damage=Math.max(0,r.damage-dt*.03);
+  if(advanceRbrLap(r,old,r.routeProgress))return;
+  pos(r);
+ });
 }
 function tickRedBullRing(dt,throttle,brake,steer){
  const diff=difficultySettings[selectedDifficulty];player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,92*diff.playerMax*(1-player.damage/130));
- player.lane=THREE.MathUtils.clamp(player.lane-steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>3.2&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
+ player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>1.4&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
  if(player.pitMode){
   if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
   else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='REPAIR '+Math.min(100,Math.floor(player.repair/4*100))+'%';if(player.repair>=4){player.damage=0;player.repair=0;player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
@@ -459,7 +469,7 @@ function effect(freq=120,duration=.16,type='square',volume=.055){if(!audioCtx)re
 function startEngineAudio(){try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineFilter=audioCtx.createBiquadFilter();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineFilter.type='lowpass';engineFilter.frequency.value=180;engineGain.gain.value=0.0001;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start()}audioCtx.resume()}catch(e){console.warn('Audio unavailable',e)}}
 const START_ANGLE=Math.PI*1.5;function crossedStart(prevAngle,nextAngle){return Math.floor((nextAngle-START_ANGLE)/(Math.PI*2))>Math.floor((prevAngle-START_ANGLE)/(Math.PI*2))}function norm(a){return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2)}function time(t){if(!isFinite(t))return '--:--.---';return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(3).padStart(6,'0')}
 function raceProgress(c){return selectedMap==='redbull'?rbrRaceProgress(c):c.lap+norm(c.ang-START_ANGLE)/(Math.PI*2)}
-function reset(){pitRequested=false;raceOver=false;paused=false;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});if(selectedMap==='redbull'){player.routeProgress=-.008;player.lane=0;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.lane=i%2===0?-2.3:2.3;r.laneTarget=r.lane;r.pitProgress=0})}else{player.routeProgress=-.008;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.pitProgress=0})}
+function reset(){rbrCollisionCount=0;pitRequested=false;raceOver=false;paused=false;hudUpdateTimer=0;hudPositionTimer=0;lastHudPosition='POS 1/8';Object.assign(player,{ang:START_ANGLE-.10,lane:-3.2,speed:0,lap:-1,prev:START_ANGLE-.10,lapStart:0,best:Infinity,last:0,damage:0,pitMode:false,pitPhase:null,repair:0,hitCooldown:0,wallCooldown:0});$('damageText').textContent='0%';$('damageFill').style.width='0%';$('pitStatus').textContent='P = ENTER PIT';rivals.forEach((r,i)=>{const row=Math.floor(i/2)+1,ang=START_ANGLE-row*.16-(i%2)*.012,lane=(i%2===0?8:-8);Object.assign(r,{ang,lane,laneTarget:lane,speed:0,damage:0,hitCooldown:0,think:0,repair:0,pitPhase:null,pitTimer:0,pitCooldown:0,lap:-1,prev:ang})});if(selectedMap==='redbull'){player.routeProgress=-.008;player.lane=0;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.lane=i%2===0?-1.1:1.1;r.laneTarget=r.lane;r.pitProgress=0})}else{player.routeProgress=-.008;player.pitProgress=0;rivals.forEach((r,i)=>{r.routeProgress=-.035-Math.floor(i/2)*.025;r.pitProgress=0})}
  Object.keys(keys).forEach(k=>keys[k]=false);pos(player);rivals.forEach(pos);clock=0;go=false;cd=3;cdt=0;countdownStartedAt=performance.now();goDisplayUntil=0;camera.position.set(0,35,45);camera.lookAt(0,0,0);$('speed').textContent='000';$('best').textContent='--:--.---';$('last').textContent='--:--.---';$('lap').textContent='LAP 1/'+cfg.laps;$('pos').textContent='POS 1/8';$('count').textContent='3';$('msg').textContent='GET READY';setStartLights(0);$('currentTime').textContent='00:00.000';$('count').classList.remove('hide');$('msg').classList.remove('hide')}
 function finishRace(){if(raceOver)return;raceOver=true;go=false;paused=true;const standings=[{name:'YOU · #24',...{lap:player.lap,progress:raceProgress(player)},isPlayer:true},...rivals.map((r,i)=>({name:'AI · #'+(3+i*4),lap:r.lap,progress:raceProgress(r),isPlayer:false}))].sort((a,b)=>b.progress-a.progress);const place=standings.findIndex(x=>x.isPlayer)+1;$('resultOverlay').classList.remove('hide');$('resultOverlay').innerHTML=`<div class="panel"><h2>RACE FINISHED</h2><p style="font-size:20px;font-weight:900;color:#ffd36b">${place===1?'🏆 1ST PLACE':'FINISH · P'+place+'/8'}</p><p>RACE TIME <b>${time(clock)}</b><br>BEST LAP <b>${time(player.best)}</b></p><div style="text-align:left;font-size:12px;line-height:2;margin:12px 0">${standings.map((x,i)=>`<div>${i+1}. ${x.name}${x.isPlayer?' · YOU':''}</div>`).join('')}</div><button id="resultRestart">RACE AGAIN</button><button id="resultToMenu" style="background:#182b3c">MAIN MENU</button></div>`;$('resultRestart').onclick=()=>{reset();raceStarted=true;paused=false;$('resultOverlay').classList.add('hide')};$('resultToMenu').onclick=()=>{paused=false;raceStarted=false;go=false;$('resultOverlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0}}
 
