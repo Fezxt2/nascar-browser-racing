@@ -100,16 +100,16 @@ try {
   await page.waitForTimeout(800);
   await page.keyboard.up('a');
   const laneAfterA = await page.evaluate(() => window.__NBR_TEST__?.().lane);
-  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA >= laneBeforeSteering - 0.02) {
-    throw new Error('A must move the player toward decreasing lane values: before=' + laneBeforeSteering + ', after=' + laneAfterA);
+  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA <= laneBeforeSteering + 0.02) {
+    throw new Error('A must move the player toward the left side (increasing lane): before=' + laneBeforeSteering + ', after=' + laneAfterA);
   }
   await page.keyboard.down('d');
   await page.waitForTimeout(800);
   await page.keyboard.up('d');
   const laneAfterD = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
-  if (typeof laneAfterD !== 'number' || laneAfterD <= laneAfterA + 0.02) {
-    throw new Error('D must move the player toward increasing lane values: afterA=' + laneAfterA + ', afterD=' + laneAfterD);
+  if (typeof laneAfterD !== 'number' || laneAfterD >= laneAfterA - 0.02) {
+    throw new Error('D must move the player toward the right side (decreasing lane): afterA=' + laneAfterA + ', afterD=' + laneAfterD);
   }
   if (Math.abs(laneAfterA) > 1.5 || Math.abs(laneAfterD) > 1.5) {
     throw new Error('Player lane exceeded the safe asphalt envelope: A=' + laneAfterA + ', D=' + laneAfterD);
