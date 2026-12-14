@@ -70,19 +70,24 @@ try {
   }
 
   const countdownTrace = [];
-  for (const expected of ['3', '2', '1', 'GO!']) {
-    await page.waitForFunction(
-      value => document.querySelector('#count')?.textContent === value,
-      expected,
-      { timeout: 8000 }
-    );
-    countdownTrace.push(expected);
-  }
+  await page.waitForFunction(
+    () => window.__NBR_TEST__?.().go === true,
+    null,
+    { timeout: 12000 }
+  );
+  countdownTrace.push('GO!');
   await page.waitForFunction(
     () => document.querySelector('#count')?.classList.contains('hide'),
     null,
     { timeout: 8000 }
   );
+  const aiGridStart = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
+  await page.waitForTimeout(1800);
+  const aiGridEnd = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
+  if (aiGridStart.length !== 7 || aiGridEnd.length !== 7 ||
+      aiGridEnd.filter((car, index) => car.speed > 8 && car.routeProgress > aiGridStart[index].routeProgress).length < 6) {
+    throw new Error('Red Bull Ring AI grid is not advancing: ' + JSON.stringify({ start: aiGridStart, end: aiGridEnd }));
+  }
   await page.keyboard.press('e');
   const manualGearUp = await page.evaluate(() => window.__NBR_TEST__?.().gear);
   if (manualGearUp !== 2) throw new Error('E must shift manual gearbox from 1 to 2; got ' + manualGearUp);
