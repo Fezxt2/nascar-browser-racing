@@ -1,0 +1,59 @@
+name: Red Bull Ring browser smoke test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rbr-browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  red-bull-ring:
+    name: Load model and verify driving controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local static server
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 >/tmp/nbr-pages-server.log 2>&1 &
+          echo $! > /tmp/nbr-pages-server.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/nbr-pages-server.log
+          exit 1
+
+      - name: Test Red Bull Ring model loading and driving
+        run: node scripts/smoke-test-red-bull-ring.mjs
+
+      - name: Show server log on failure
+        if: failure()
+        run: cat /tmp/nbr-pages-server.log || true
