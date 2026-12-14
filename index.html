@@ -22,7 +22,7 @@ import * as THREE from 'three';
 let rbrRouteData=null,rbrCurve=null,rbrTrackLength=0,rbrPitCurve=null,rbrPitLength=0;
 let rbrCollisionCount=0;
 // Road-width fit: Object_34 median width 7.93 game units; car tire envelope ~4.77.
-// Allow a wider racing lane while keeping player and AI offsets within ±3.5.
+// Keep the car center within ±1.5 so the ~4.77-unit tire envelope stays on the ~7.93-unit road.
 const RBR_LANE_LIMIT=1.5;
 function decodeRbrRoute(data){
  if(!data||typeof data.delta_i16_le_b64!=='string'||!Number.isFinite(Number(data.precision))||!Number.isInteger(data.count))throw new Error('Invalid Red Bull Ring route data');
