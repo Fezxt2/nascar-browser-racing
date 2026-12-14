@@ -105,6 +105,18 @@ try {
   if (speedWhileAccelerating <= 0) {
     throw new Error('Player speed stayed at zero while accelerating');
   }
+  await page.waitForFunction(() => (window.__NBR_TEST__?.().rpm || 0) >= 7900, null, { timeout: 8000 });
+  const manualRpmAtLimit = await page.evaluate(() => window.__NBR_TEST__?.().rpm);
+  const limiterActive = await page.evaluate(() => window.__NBR_TEST__?.().revLimiter);
+  const shiftWarningActive = await page.evaluate(() => window.__NBR_TEST__?.().shiftWarning);
+  if (!limiterActive || !shiftWarningActive || manualRpmAtLimit < 7900) {
+    throw new Error('Manual gearbox must show shift warning and rev limiter near redline: rpm=' + manualRpmAtLimit + ', limiter=' + limiterActive + ', warning=' + shiftWarningActive);
+  }
+  await page.keyboard.press('e');
+  const rpmAfterUpshift = await page.evaluate(() => window.__NBR_TEST__?.().rpm);
+  if ((await page.evaluate(() => window.__NBR_TEST__?.().gear)) !== 2 || rpmAfterUpshift >= manualRpmAtLimit) {
+    throw new Error('Upshifting must reduce engine RPM: before=' + manualRpmAtLimit + ', after=' + rpmAfterUpshift);
+  }
 
   const laneBeforeSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.down('a');
