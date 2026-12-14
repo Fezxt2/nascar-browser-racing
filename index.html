@@ -435,7 +435,7 @@ function updateRedBullAI(dt){
 }
 function tickRedBullRing(dt,throttle,brake,steer){
  const diff=difficultySettings[selectedDifficulty];player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*(1-player.damage/130):-5)*dt-(brake?56*dt:0),0,92*diff.playerMax*(1-player.damage/130));
- player.lane=THREE.MathUtils.clamp(player.lane-steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>1.4&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
+ player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>1.4&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
  if(player.pitMode){
   if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
   else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='REPAIR '+Math.min(100,Math.floor(player.repair/4*100))+'%';if(player.repair>=4){player.damage=0;player.repair=0;player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
