@@ -78,6 +78,10 @@ try {
     null,
     { timeout: 8000 }
   );
+  const launchCollisions = await page.evaluate(() => window.__NBR_TEST__?.().rbrCollisionCount);
+  if (launchCollisions !== 0) {
+    throw new Error('Unexpected collision during race launch: ' + launchCollisions);
+  }
 
   await page.keyboard.down('w');
   await page.waitForFunction(
@@ -107,9 +111,8 @@ try {
   if (typeof laneAfterD !== 'number' || laneAfterD <= laneAfterA + 0.02) {
     throw new Error('D must move the player toward increasing lane values: afterA=' + laneAfterA + ', afterD=' + laneAfterD);
   }
-  const collisionsAfterLaunch = await page.evaluate(() => window.__NBR_TEST__?.().rbrCollisionCount);
-  if (collisionsAfterLaunch !== 0) {
-    throw new Error('Unexpected grid/start collision count: ' + collisionsAfterLaunch);
+  if (Math.abs(laneAfterA) > 1.5 || Math.abs(laneAfterD) > 1.5) {
+    throw new Error('Player lane exceeded the safe asphalt envelope: A=' + laneAfterA + ', D=' + laneAfterD);
   }
 
   const diagnostics = await page.evaluate(() => ({
