@@ -36,6 +36,11 @@ try {
   });
 
   await page.goto('http://127.0.0.1:4173/?test=1', { waitUntil: 'domcontentloaded' });
+  if (!(await page.locator('[data-gearbox="auto"]').count()) || !(await page.locator('[data-gearbox="manual"]').count())) {
+    throw new Error('Race setup is missing automatic/manual gearbox choices');
+  }
+  await page.click('[data-difficulty="medium"]');
+  await page.click('[data-gearbox="manual"]');
   await page.selectOption('#mapSelect', 'redbull');
 
   await page.waitForFunction(
@@ -78,6 +83,12 @@ try {
     null,
     { timeout: 8000 }
   );
+  await page.keyboard.press('e');
+  const manualGearUp = await page.evaluate(() => window.__NBR_TEST__?.().gear);
+  if (manualGearUp !== 2) throw new Error('E must shift manual gearbox from 1 to 2; got ' + manualGearUp);
+  await page.keyboard.press('q');
+  const manualGearDown = await page.evaluate(() => window.__NBR_TEST__?.().gear);
+  if (manualGearDown !== 1) throw new Error('Q must shift manual gearbox from 2 to 1; got ' + manualGearDown);
   const launchCollisions = await page.evaluate(() => window.__NBR_TEST__?.().rbrCollisionCount);
   if (launchCollisions !== 0) {
     throw new Error('Unexpected collision during race launch: ' + launchCollisions);
@@ -115,6 +126,21 @@ try {
     throw new Error('Player lane exceeded the safe asphalt envelope: A=' + laneAfterA + ', D=' + laneAfterD);
   }
 
+  await page.keyboard.up('w');
+  await page.click('#pause');
+  await page.click('#toMenu');
+  await page.click('[data-gearbox="auto"]');
+  await page.selectOption('#mapSelect', 'day');
+  await page.click('#startRace');
+  await page.waitForFunction(() => document.querySelector('#mainMenu')?.classList.contains('hide'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('#count')?.textContent === 'GO!', null, { timeout: 12000 });
+  await page.waitForFunction(() => document.querySelector('#count')?.classList.contains('hide'), null, { timeout: 8000 });
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => (window.__NBR_TEST__?.().gear || 1) >= 2, null, { timeout: 10000 });
+  const automaticGear = await page.evaluate(() => window.__NBR_TEST__?.().gear);
+  await page.keyboard.up('w');
+  if (automaticGear < 2) throw new Error('Automatic gearbox did not shift up under acceleration');
+
   const diagnostics = await page.evaluate(() => ({
     testState: window.__NBR_TEST__?.(),
     lap: document.querySelector('#lap')?.textContent,
@@ -134,6 +160,9 @@ try {
     glbResponseStatus: modelResponseStatus,
     countdownTrace,
     speedWhileAccelerating,
+    manualGearUp,
+    manualGearDown,
+    automaticGear,
     diagnostics,
     browserConsoleErrors: errors,
     title: await page.title()
