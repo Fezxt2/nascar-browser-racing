@@ -459,7 +459,7 @@ function updateRedBullAI(dt){
    r.laneTarget=(i%2===0?-1:1)*1.1;
   }
   r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-2.5*dt,2.5*dt);
-  const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),draftAhead=draftBoost(r,[player,...rivals],rbrTrackLength),targetSpeed=Math.min(base+draftAhead,cornerSpeed,followSpeed);
+  const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),draftAhead=draftBoost(r,[player,...rivals],rbrTrackLength),cautionCap=cautionTimer>0?42:Infinity,targetSpeed=Math.min(base+draftAhead,cornerSpeed,followSpeed,cautionCap);
   r.speed=THREE.MathUtils.clamp(r.speed+(targetSpeed-r.speed)*Math.min(1,dt*1.5),0,targetSpeed);
   const old=r.routeProgress;const draft=draftBoost(r,[player,...rivals],rbrTrackLength);r.routeProgress+=(r.speed+draft)*dt/rbrTrackLength;r.damage=Math.max(0,r.damage-dt*.03);
   if(advanceRbrLap(r,old,r.routeProgress))return;
@@ -467,11 +467,12 @@ function updateRedBullAI(dt){
  });
 }
 function tickRedBullRing(dt,throttle,brake,steer){
+ updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);
  const diff=difficultySettings[selectedDifficulty];updateAutomaticGear();const gearLimit=Math.min(92*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-120;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130)*playerSpeedFactor():-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
  if(cautionTimer>0)player.speed=Math.min(player.speed,42);player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>1.4&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
  if(player.pitMode){
   if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
-  else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='REPAIR '+Math.min(100,Math.floor(player.repair/4*100))+'%';if(player.repair>=6){player.damage=0;player.fuel=100;player.tireWear=100;player.repair=0;player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
+  else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='PIT SERVICE '+Math.min(100,Math.floor(player.repair/6*100))+'%';if(player.repair>=6){player.damage=0;player.fuel=100;player.tireWear=100;player.repair=0;player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
   else if(player.pitPhase==='out'){player.speed=THREE.MathUtils.clamp(player.speed+(26-player.speed)*Math.min(1,dt*2),0,26);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=1){player.pitMode=false;player.pitPhase=null;player.pitProgress=0;player.routeProgress=Math.floor(player.routeProgress)+1.06;player.lap++;if(player.lap>=1){player.last=clock-player.lapStart;player.best=Math.min(player.best,player.last)}player.lapStart=clock;if(player.lap>=cfg.laps){finishRace();return}$('pitStatus').textContent='BACK ON TRACK · RED BULL RING';player.speed=25}}
   pos(player);updateRedBullAI(dt);updateHUD(dt,brake);return;
  }
@@ -494,7 +495,7 @@ function pos(c){
  if(selectedMap==='redbull'){const u=c.pitMode?THREE.MathUtils.clamp(c.pitProgress,0,1):((c.routeProgress%1)+1)%1,p=c.pitMode?rbrPitCurve.getPointAt(u):rbrTrackPosition(u,c.lane),t=c.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u);c.mesh.position.set(p.x,p.y+.18,p.z);c.mesh.rotation.y=Math.atan2(t.x,t.z);return}
  const a=cfg.a-17+c.lane,b=cfg.b-17+c.lane,ca=Math.cos(c.ang),sa=Math.sin(c.ang);c.mesh.position.set(a*ca,0,b*sa);c.mesh.rotation.y=Math.atan2(-b*ca,-a*sa)+Math.PI/2
 }
-const keys={};let pitRequested=false;const cameraModes=['dynamic','close','bumper'];function setCameraMode(mode){selectedCamera=cameraModes.includes(mode)?mode:'dynamic';const el=$('cameraSelect');if(el)el.value=selectedCamera;const names={dynamic:'DYNAMIC CHASE',close:'CLOSE CHASE',bumper:'LOW BUMPER'};const label=$('cameraModeLabel');if(label)label.textContent=names[selectedCamera]||'DYNAMIC CHASE'}addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c'&&!e.repeat){setCameraMode(cameraModes[(cameraModes.indexOf(selectedCamera)+1)%cameraModes.length]);e.preventDefault();return}if((k==='q'||k==='e')&&!e.repeat){shiftGear(k==='q'?-1:1);e.preventDefault();return}if(k==='p'&&go&&!raceOver&&!keys.p&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';}if(k==='y'&&go&&!raceOver&&!e.repeat){startCaution(12);}keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='p')keys.e=false});
+const keys={};let pitRequested=false;const cameraModes=['dynamic','close','bumper'];function setCameraMode(mode){selectedCamera=cameraModes.includes(mode)?mode:'dynamic';const el=$('cameraSelect');if(el)el.value=selectedCamera;const names={dynamic:'DYNAMIC CHASE',close:'CLOSE CHASE',bumper:'LOW BUMPER'};const label=$('cameraModeLabel');if(label)label.textContent=names[selectedCamera]||'DYNAMIC CHASE'}addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c'&&!e.repeat){setCameraMode(cameraModes[(cameraModes.indexOf(selectedCamera)+1)%cameraModes.length]);e.preventDefault();return}if((k==='q'||k==='e')&&!e.repeat){shiftGear(k==='q'?-1:1);e.preventDefault();return}if(k==='p'&&go&&!raceOver&&!keys.p&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';}if(k==='y'&&go&&!raceOver&&!e.repeat){startCaution(12);}if(k==='y'&&go&&!raceOver&&!e.repeat){startCaution(12);}keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='p')keys.e=false});
 function hold(id,k){let b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))}hold('gas','w');hold('brake','s');hold('left','a');hold('right','d');hold('pit','e');
 let paused=false,go=false,cd=3,cdt=0,countdownStartedAt=performance.now(),goDisplayUntil=0,clock=0,lastFrame=performance.now(),raceStarted=false,raceOver=false,brakeSoundCooldown=0;
 let audioCtx=null,engineOsc=null,engineGain=null,engineFilter=null;
@@ -559,9 +560,9 @@ function tick(dt){
    player.speed=0;
    if(brake){
     player.repair+=dt;
-    $('pitStatus').textContent='REPAIR '+Math.min(100,Math.floor(player.repair/4*100))+'%';
-    if(player.repair>=4){
-     player.damage=0;player.repair=0;player.pitPhase='out';
+    $('pitStatus').textContent='PIT SERVICE '+Math.min(100,Math.floor(player.repair/6*100))+'%';
+    if(player.repair>=6){
+     player.damage=0;player.fuel=100;player.tireWear=100;player.repair=0;player.pitPhase='out';
      $('pitStatus').textContent='REPAIRED · AUTO EXIT';
     }
    }else $('pitStatus').textContent='HOLD BRAKE TO REPAIR';
