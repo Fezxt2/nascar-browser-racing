@@ -95,11 +95,21 @@ try {
   await page.keyboard.down('a');
   await page.waitForTimeout(800);
   await page.keyboard.up('a');
-  const laneAfterSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
+  const laneAfterA = await page.evaluate(() => window.__NBR_TEST__?.().lane);
+  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA >= laneBeforeSteering - 0.02) {
+    throw new Error('A must move the player toward decreasing lane values: before=' + laneBeforeSteering + ', after=' + laneAfterA);
+  }
+  await page.keyboard.down('d');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('d');
+  const laneAfterD = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
-  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterSteering !== 'number' ||
-      Math.abs(laneAfterSteering - laneBeforeSteering) < 0.02) {
-    throw new Error('Steering did not change the player lane: before=' + laneBeforeSteering + ', after=' + laneAfterSteering);
+  if (typeof laneAfterD !== 'number' || laneAfterD <= laneAfterA + 0.02) {
+    throw new Error('D must move the player toward increasing lane values: afterA=' + laneAfterA + ', afterD=' + laneAfterD);
+  }
+  const collisionsAfterLaunch = await page.evaluate(() => window.__NBR_TEST__?.().rbrCollisionCount);
+  if (collisionsAfterLaunch !== 0) {
+    throw new Error('Unexpected grid/start collision count: ' + collisionsAfterLaunch);
   }
 
   const diagnostics = await page.evaluate(() => ({
