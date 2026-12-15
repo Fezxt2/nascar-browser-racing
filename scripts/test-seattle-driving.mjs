@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {driveStep,projectProgress} from '../seattle-driving.mjs';
+const spawn=()=>({x:0,y:0,z:0,yaw:0,vx:0,vz:0,speed:0,steer:0});
+const s=spawn(),cap=350/3.6;
+for(let i=0;i<1000;i++)driveStep(s,.01,{steer:0,accel:30,brake:0,cap});
+assert(Math.abs(s.speed-cap)<1e-6);assert.equal(s.x,0);
+const before=s.x;for(let i=0;i<100;i++)driveStep(s,.01,{steer:1,accel:0,brake:0,cap});
+assert(s.x>before&&s.yaw>0&&s.steer>0);assert(s.speed<=cap+1e-8);
+for(let i=0;i<500;i++)driveStep(s,.01,{steer:0,accel:0,brake:1,cap});
+assert(s.speed<.1);
+const n=1000,p=Array.from({length:n},(_,i)=>[100*Math.sin(i*2*Math.PI/n),0,100*Math.cos(i*2*Math.PI/n)]);
+const route={n,p};const q=projectProgress(route,...p[2],.999);assert(q.progress>1&&q.progress<1.005);assert(q.distance<.001);
+console.log('Free driving: acceleration, steering, braking, cap and lap seam PASS');
