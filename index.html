@@ -90,6 +90,7 @@ function applyMap(){
  if(typeof stadiumModel!=='undefined')stadiumModel.visible=!rbr;
  if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
  if(typeof redBullGroup!=='undefined')redBullGroup.visible=!seattle&&rbr&&redBullModelState==='loaded';
+ ground.visible=!seattle;
  seattleGroup.visible=seattle&&seattleModelState==='loaded';$('seattleFiles').classList.toggle('hide',!seattle);$('pit').classList.toggle('hide',seattle);
  if(typeof player!=='undefined'){const scale=rbr?0.84:1;player.mesh.scale.setScalar(scale);rivals.forEach(r=>r.mesh.scale.setScalar(scale))}
  const label=$('mapLabel');if(label)label.textContent=seattle?'SEATTLE CIRCUIT · NO PIT · CAR #24':rbr?'RED BULL RING · 2025 · CAR #24':night?'DAYTONA OVAL · NIGHT · CAR #24':'DAYTONA OVAL · DAY · CAR #24';
@@ -443,6 +444,7 @@ let seattleRoute=null,seattleModelState='idle',seattleLoadedFiles=null,seattleCo
 async function loadSeattle(){
  const glb=$('seattleModel').files[0],data=$('seattleData').files[0];
  if(!glb||!data){$('modelHint').textContent='Seattle: select original GLB and measured route JSON first.';return false}
+ if(seattleModelState==='loading')return false;
  if(seattleModelState==='loaded'&&seattleLoadedFiles?.[0]===glb&&seattleLoadedFiles?.[1]===data)return true;
  seattleModelState='loading';$('modelHint').textContent='Seattle: validating local model and route...';
  try{
@@ -460,7 +462,7 @@ function tickSeattle(dt,throttle,brake,steer){
  const route=seattleRoute,diff=difficultySettings[selectedDifficulty];if(!route)return;
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);updateAutomaticGear();
  const cars=selectedRaceMode==='qualifying'?[player]:[player,...rivals],old=player.routeProgress;
- const target=Math.min(getGearSpeedLimit(),route.speedCap(old),cautionTimer>0?42:Infinity,trafficCap(route,player,cars))*playerSpeedFactor();
+ const target=Math.min(getGearSpeedLimit()*playerSpeedFactor(),route.speedCap(old),cautionTimer>0?42:Infinity,trafficCap(route,player,cars));
  player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*GEAR_POWER[currentGear]:-5)*dt-(brake?56*dt:0),0,target);
  const next=old+player.speed*dt/route.length,[lo,hi]=route.limits(next),wanted=player.lane+steer*7*dt;
  player.lane=THREE.MathUtils.clamp(wanted,lo,hi);
@@ -759,11 +761,11 @@ function updateRivalsAndCollisions(dt){
 }
 
 const cameraForward=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraLook=new THREE.Vector3(),cameraOffset=new THREE.Vector3(),lookOffset=new THREE.Vector3();
-function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){const elapsed=Math.max(0,(now-countdownStartedAt)/1000),nextCount=Math.max(0,3-Math.floor(elapsed));if(nextCount!==cd){cd=nextCount;$('count').textContent=cd>0?String(cd):'GO!';setStartLights(cd>0?3-cd:'green');if(cd===0){go=true;goDisplayUntil=now+800;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){if(goDisplayUntil>0&&now>=goDisplayUntil){goDisplayUntil=0;$('count').classList.add('hide');setStartLights(0)}clock+=dt;tick(dt)}if(selectedMap==='seattle'&&seattleRoute){const p=seattleRoute.sample(player.routeProgress,player.lane);cameraForward.set(p.dx,0,p.dz)}else if(selectedMap==='redbull'&&rbrCurve&&rbrPitCurve){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){const elapsed=Math.max(0,(now-countdownStartedAt)/1000),nextCount=Math.max(0,3-Math.floor(elapsed));if(nextCount!==cd){cd=nextCount;$('count').textContent=cd>0?String(cd):'GO!';setStartLights(cd>0?3-cd:'green');if(cd===0){go=true;goDisplayUntil=now+800;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){if(goDisplayUntil>0&&now>=goDisplayUntil){goDisplayUntil=0;$('count').classList.add('hide');setStartLights(0)}clock+=dt;tick(dt)}if(selectedMap==='seattle'&&seattleRoute){const p=seattleRoute.sample(player.routeProgress,player.lane);const q=seattleRoute.sample(player.routeProgress+4/seattleRoute.length,player.lane);cameraForward.set(q.x-p.x,q.y-p.y,q.z-p.z).normalize()}else if(selectedMap==='redbull'&&rbrCurve&&rbrPitCurve){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
  else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));let camDistance=16,camHeight=8.5,lookAhead=18,lookHeight=2.4,targetFov=74; if(selectedCamera==='close'){camDistance=16;camHeight=8.5;lookAhead=18;lookHeight=2.4;targetFov=74;cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,lookHeight,0));}else if(selectedCamera==='bumper'){cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,5.35).add(cameraOffset.set(0,1.28,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,42).add(lookOffset.set(0,1.35,0));targetFov=82;}else{const speedBlend=THREE.MathUtils.clamp(player.speed/92,0,1);camDistance=THREE.MathUtils.lerp(16,20,speedBlend);camHeight=THREE.MathUtils.lerp(8.5,10,speedBlend);lookAhead=THREE.MathUtils.lerp(18,23,speedBlend);targetFov=THREE.MathUtils.lerp(72,78,speedBlend);cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,2.4,0));}if(selectedCamera==='bumper')camera.position.copy(cameraTarget);else camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.lerp(camera.fov,targetFov,1-Math.pow(.02,dt));camera.updateProjectionMatrix();camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){const rpm=getEngineRPM(),active=raceStarted&&!paused&&!raceOver&&!player.pitMode;const throttle=keys.w||keys.arrowup;engineOsc.frequency.setTargetAtTime(34+rpm/52,audioCtx.currentTime,.045);engineFilter.frequency.setTargetAtTime(180+rpm*.095,audioCtx.currentTime,.06);engineGain.gain.setTargetAtTime(active?(throttle ? 0.052 : 0.024)+player.speed/6500:0.0001,audioCtx.currentTime,.08)}updateRPMHUD(dt);renderer.render(scene,camera)}
 if(new URLSearchParams(location.search).get('test')==='1'){
- window.__NBR_TEST__=()=>({raceStarted,go,modelState:selectedMap==='seattle'?seattleModelState:redBullModelState,seattleCollisionCount,speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap,rbrCollisionCount,gear:currentGear,gearbox:selectedGearbox,rpm:getEngineRPM(),shiftWarning:shiftWarningActive,revLimiter:limiterActive,difficulty:selectedDifficulty,map:selectedMap,rivals:rivals.map(r=>({speed:r.speed,routeProgress:r.routeProgress,lane:r.lane,lap:r.lap}))});
+ window.__NBR_TEST__=()=>({raceStarted,go,modelState:selectedMap==='seattle'?seattleModelState:redBullModelState,seattleCollisionCount,worldPosition:player.mesh.position.toArray(),cameraPosition:camera.position.toArray(),speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap,rbrCollisionCount,gear:currentGear,gearbox:selectedGearbox,rpm:getEngineRPM(),shiftWarning:shiftWarningActive,revLimiter:limiterActive,difficulty:selectedDifficulty,map:selectedMap,rivals:rivals.map(r=>({speed:r.speed,routeProgress:r.routeProgress,lane:r.lane,lap:r.lap}))});
 }
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(selectedMap!=='seattle'&&go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
@@ -775,7 +777,7 @@ $('gearDown').onclick=()=>shiftGear(-1);$('gearUp').onclick=()=>shiftGear(1);
 applyMap();
 $('startRace').onclick=async()=>{
  startEngineAudio();
- if(selectedMap==='seattle'&&!await loadSeattle())return;
+ if(selectedMap==='seattle'){if(!await loadSeattle()||selectedMap!=='seattle')return;}
  if(selectedMap==='redbull'&&!await loadRedBullModel())return;
  raceStarted=true;reset();$('mainMenu').classList.add('hide');
 };let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก · Q/E เปลี่ยนเกียร์ (โหมดธรรมดา) | มือถือ: GAS, BRAKE, เลี้ยว และปุ่มเกียร์':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{cfg.laps=5;rivals.forEach(r=>r.mesh.visible=true);paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
