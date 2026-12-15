@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import {SeattleRoute,trafficCap,stepSeattleAI} from './seattle-route.mjs';
 import {driveStep,projectProgress,rejectMotion} from './seattle-driving.mjs';
+import {wheelContact,resolveMotion} from './seattle-contact.mjs';
 // Red Bull Ring route assets are loaded only when that map is selected.
 // Keeping these values lazy prevents a missing JSON file from breaking Daytona.
 let rbrRouteData=null,rbrCurve=null,rbrTrackLength=0,rbrPitCurve=null,rbrPitLength=0;
@@ -442,11 +443,55 @@ async function initializeRbrRoute(){
 redBullGroup.visible=false;
 const seattleGroup=new THREE.Group();scene.add(seattleGroup);seattleGroup.visible=false;
 let seattleRoute=null,seattleModelState='idle',seattleLoadedFiles=null,seattleCollisionCount=0;
-let seattleDrive=null,seattleMeshes=[],seattleBoxes=[],seattleCandidates=[];const seattleRay=new THREE.Raycaster(),seattleOrigin=new THREE.Vector3(),seattleDir=new THREE.Vector3();
-function seattleNearby(x,y,z,r){seattleCandidates.length=0;for(let i=0;i<seattleBoxes.length;i++){const b=seattleBoxes[i];if(x+r>=b.min.x&&x-r<=b.max.x&&z+r>=b.min.z&&z-r<=b.max.z&&y+4>=b.min.y&&y-5<=b.max.y)seattleCandidates.push(seattleMeshes[i])}return seattleCandidates}
-function seattleGround(x,y,z){seattleOrigin.set(x,y+1.5,z);seattleDir.set(0,-1,0);seattleRay.set(seattleOrigin,seattleDir);seattleRay.far=5;return seattleRay.intersectObjects(seattleNearby(x,y,z,.2),false).filter(h=>h.face&&Math.abs(h.face.normal.clone().transformDirection(h.object.matrixWorld).y)>.55).sort((a,b)=>Math.abs(a.point.y-y)-Math.abs(b.point.y-y))[0]?.point.y}
-function seattleContact(d){const ys=[];for(const z of [-2.4,2.4])for(const x of [-1.9,1.9])ys.push(seattleGround(d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,d.y,d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z));if(ys.some(y=>y===undefined))return null;return {y:ys.reduce((a,b)=>a+b,0)/4,pitch:-Math.atan2((ys[2]+ys[3]-ys[0]-ys[1])/2,4.8),roll:Math.atan2((ys[1]+ys[3]-ys[0]-ys[2])/2,3.8)}}
-function seattleWall(x,y,z,nx,nz){const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);if(len<1e-6)return false;seattleOrigin.set(x,y+.9,z);seattleDir.set(dx/len,0,dz/len);seattleRay.set(seattleOrigin,seattleDir);seattleRay.far=len+.12;return seattleRay.intersectObjects(seattleNearby(x,y,z,len+5),false).some(h=>h.face&&Math.abs(h.face.normal.clone().transformDirection(h.object.matrixWorld).y)<.5)}
+let seattleDrive=null,seattleMeshes=[],seattleBoxes=[],seattleCandidates=[],seattleGrid=new Map(),seattleGlobal=[],seattleSeen=new Set();
+const seattleRay=new THREE.Raycaster(),seattleOrigin=new THREE.Vector3(),seattleDir=new THREE.Vector3(),seattleNormal=new THREE.Vector3(),seattleNormalMatrix=new THREE.Matrix3(),SEATTLE_CELL=48;
+// Collision proxies share original geometry but are double-sided and never rendered.
+const seattleCollisionMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+function buildSeattleCollision(root){
+ seattleMeshes=[];seattleBoxes=[];seattleGrid.clear();seattleGlobal=[];
+ root.traverse(o=>{
+  if(!o.isMesh||!o.geometry?.attributes?.position)return;
+  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+  if(b.isEmpty())return;
+  const proxy=new THREE.Mesh(o.geometry,seattleCollisionMaterial);
+  proxy.matrixAutoUpdate=false;proxy.matrixWorld.copy(o.matrixWorld);
+  const i=seattleMeshes.length;seattleMeshes.push(proxy);seattleBoxes.push(b);
+  const x0=Math.floor(b.min.x/SEATTLE_CELL),x1=Math.floor(b.max.x/SEATTLE_CELL),z0=Math.floor(b.min.z/SEATTLE_CELL),z1=Math.floor(b.max.z/SEATTLE_CELL);
+  if((x1-x0+1)*(z1-z0+1)>512){seattleGlobal.push(i);return}
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const key=x+','+z;let cell=seattleGrid.get(key);if(!cell){cell=[];seattleGrid.set(key,cell)}cell.push(i)}
+ });
+}
+function seattleNearby(x,y,z,r){
+ seattleCandidates.length=0;seattleSeen.clear();
+ function add(i){if(seattleSeen.has(i))return;seattleSeen.add(i);const b=seattleBoxes[i];if(x+r>=b.min.x&&x-r<=b.max.x&&z+r>=b.min.z&&z-r<=b.max.z&&y+4>=b.min.y&&y-5<=b.max.y)seattleCandidates.push(seattleMeshes[i])}
+ for(let a=Math.floor((x-r)/SEATTLE_CELL);a<=Math.floor((x+r)/SEATTLE_CELL);a++)for(let b=Math.floor((z-r)/SEATTLE_CELL);b<=Math.floor((z+r)/SEATTLE_CELL);b++)for(const i of seattleGrid.get(a+','+b)||[])add(i);
+ for(const i of seattleGlobal)add(i);
+ return seattleCandidates;
+}
+function seattleFaceY(h){seattleNormalMatrix.getNormalMatrix(h.object.matrixWorld);return seattleNormal.copy(h.face.normal).applyNormalMatrix(seattleNormalMatrix).y}
+function seattleGround(x,y,z){
+ seattleOrigin.set(x,y+1.5,z);seattleDir.set(0,-1,0);seattleRay.set(seattleOrigin,seattleDir);seattleRay.far=3.2;
+ let best,dist=Infinity;for(const h of seattleRay.intersectObjects(seattleNearby(x,y,z,.2),false)){const delta=h.point.y-y;if(!h.face||Math.abs(seattleFaceY(h))<=.55||delta>1.1||delta< -1.4)continue;if(Math.abs(delta)<dist){dist=Math.abs(delta);best=h.point.y}}return best;
+}
+function seattleContact(d){
+ const ys=[];for(const z of [-2.4,2.4])for(const x of [-1.9,1.9])ys.push(seattleGround(d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,d.y,d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z));
+ return wheelContact(ys,seattleGround(d.x,d.y,d.z),d.y);
+}
+function seattleWall(x,y,z,nx,nz){
+ const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);if(len<1e-6)return false;
+ seattleOrigin.set(x,y+.9,z);seattleDir.set(dx/len,0,dz/len);seattleRay.set(seattleOrigin,seattleDir);
+ // Never cast beyond actual movement; that created a pre-contact invisible wall.
+ seattleRay.far=len;return seattleRay.intersectObjects(seattleNearby(x,y,z,len+.1),false).some(h=>h.face&&h.distance>1e-5&&Math.abs(seattleFaceY(h))<.5);
+}
+function seattleProbe(d,prev){
+ const contact=seattleContact(d);if(!contact)return {contact:null,blocked:false};
+ for(const side of [-1,0,1]){const x=side*1.9;for(const z of [-3.6,3.6]){
+  const ax=prev.x+Math.cos(prev.yaw)*x+Math.sin(prev.yaw)*z,az=prev.z-Math.sin(prev.yaw)*x+Math.cos(prev.yaw)*z,bx=d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,bz=d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z;
+  if(seattleWall(ax,prev.y,az,bx,bz))return {contact,blocked:true};
+ }}return {contact,blocked:false};
+}
 async function loadSeattle(){
  const glb=$('seattleModel').files[0],data=$('seattleData').files[0];
  if(!glb||!data){$('modelHint').textContent='Seattle: select original GLB and measured route JSON first.';return false}
@@ -461,7 +506,7 @@ async function loadSeattle(){
   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
   const gltf=await new GLTFLoader().parseAsync(buffer,'');
   seattleGroup.clear();gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
-  seattleGroup.add(gltf.scene);seattleGroup.updateMatrixWorld(true);seattleMeshes=[];seattleBoxes=[];gltf.scene.traverse(o=>{if(o.isMesh){seattleMeshes.push(o);seattleBoxes.push(new THREE.Box3().setFromObject(o))}});seattleDrive=null;seattleRoute=route;seattleLoadedFiles=[glb,data];seattleModelState='loaded';$('modelHint').textContent='Seattle: original model and measured route loaded.';applyMap();return true;
+  seattleGroup.add(gltf.scene);seattleGroup.updateMatrixWorld(true);buildSeattleCollision(gltf.scene);seattleDrive=null;seattleRoute=route;seattleLoadedFiles=[glb,data];seattleModelState='loaded';$('modelHint').textContent='Seattle: original model and measured route loaded.';applyMap();return true;
  }catch(e){console.error(e);seattleModelState='error';$('modelHint').textContent='Seattle: '+e.message;return false}
 }
 function tickSeattle(dt,throttle,brake,steer){
@@ -474,12 +519,13 @@ function tickSeattle(dt,throttle,brake,steer){
  for(let i=0;i<steps;i++){
   const prev={...d};
   driveStep(d,h,{steer,throttle:!!throttle,accel:throttle?30*GEAR_POWER[currentGear]:-5,brake:brake?1:0,cap:target});
-  const contact=seattleContact(d);let blocked=false;
-  for(const side of [-1,0,1]){const x=side*1.9;for(const z of [-3.6,3.6]){const ax=prev.x+Math.cos(prev.yaw)*x+Math.sin(prev.yaw)*z,az=prev.z-Math.sin(prev.yaw)*x+Math.cos(prev.yaw)*z,bx=d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,bz=d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z;if(seattleWall(ax,prev.y,az,bx,bz))blocked=true}}
-  if(!contact||blocked){
-   rejectMotion(d,prev);
-   if(player.wallCooldown<=0){if(!diff.noDamage)player.damage=Math.min(100,player.damage+2);player.wallCooldown=.5;seattleCollisionCount++}
-  }else{d.y=contact.y;d.pitch=contact.pitch;d.roll=contact.roll}
+  const resolved=resolveMotion(d,prev,seattleProbe,h);
+  d.lastContactIssue=resolved.reason;
+  if(resolved.pose){Object.assign(d,resolved.pose);d.sliding=resolved.slid}
+  else{
+   rejectMotion(d,prev);d.sliding=false;
+   if(player.wallCooldown<=0){if(!diff.noDamage&&prev.speed>8)player.damage=Math.min(100,player.damage+2);player.wallCooldown=.5;seattleCollisionCount++}
+  }
  }
  d.wheelSpin=(d.wheelSpin||0)+(d.reverse?-1:1)*d.speed*dt/.588;player.speed=d.speed;
  const projected=projectProgress(route,d.x,d.y,d.z,old);
@@ -783,7 +829,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)
  else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));let camDistance=16,camHeight=8.5,lookAhead=18,lookHeight=2.4,targetFov=74; if(selectedCamera==='close'){camDistance=16;camHeight=8.5;lookAhead=18;lookHeight=2.4;targetFov=74;cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,lookHeight,0));}else if(selectedCamera==='bumper'){cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,5.35).add(cameraOffset.set(0,1.28,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,42).add(lookOffset.set(0,1.35,0));targetFov=82;}else{const speedBlend=THREE.MathUtils.clamp(player.speed/92,0,1);camDistance=THREE.MathUtils.lerp(16,20,speedBlend);camHeight=THREE.MathUtils.lerp(8.5,10,speedBlend);lookAhead=THREE.MathUtils.lerp(18,23,speedBlend);targetFov=THREE.MathUtils.lerp(72,78,speedBlend);cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,2.4,0));}if(selectedCamera==='bumper')camera.position.copy(cameraTarget);else camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.lerp(camera.fov,targetFov,1-Math.pow(.02,dt));camera.updateProjectionMatrix();camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){const rpm=getEngineRPM(),active=raceStarted&&!paused&&!raceOver&&!player.pitMode;const throttle=keys.w||keys.arrowup;engineOsc.frequency.setTargetAtTime(34+rpm/52,audioCtx.currentTime,.045);engineFilter.frequency.setTargetAtTime(180+rpm*.095,audioCtx.currentTime,.06);engineGain.gain.setTargetAtTime(active?(throttle ? 0.052 : 0.024)+player.speed/6500:0.0001,audioCtx.currentTime,.08)}updateRPMHUD(dt);renderer.render(scene,camera)}
 if(new URLSearchParams(location.search).get('test')==='1'){
- window.__NBR_TEST__=()=>({raceStarted,go,modelState:selectedMap==='seattle'?seattleModelState:redBullModelState,seattleCollisionCount,worldPosition:player.mesh.position.toArray(),cameraPosition:camera.position.toArray(),speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap,rbrCollisionCount,gear:currentGear,gearbox:selectedGearbox,rpm:getEngineRPM(),shiftWarning:shiftWarningActive,revLimiter:limiterActive,difficulty:selectedDifficulty,map:selectedMap,rivals:rivals.map(r=>({speed:r.speed,routeProgress:r.routeProgress,lane:r.lane,lap:r.lap}))});
+ window.__NBR_TEST__=()=>({raceStarted,go,modelState:selectedMap==='seattle'?seattleModelState:redBullModelState,seattleCollisionCount,seattleContactIssue:seattleDrive?.lastContactIssue??null,seattleWheelSupports:seattleDrive?.supports??0,seattleSliding:!!seattleDrive?.sliding,seattleReverse:!!seattleDrive?.reverse,worldPosition:player.mesh.position.toArray(),cameraPosition:camera.position.toArray(),speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap,rbrCollisionCount,gear:currentGear,gearbox:selectedGearbox,rpm:getEngineRPM(),shiftWarning:shiftWarningActive,revLimiter:limiterActive,difficulty:selectedDifficulty,map:selectedMap,rivals:rivals.map(r=>({speed:r.speed,routeProgress:r.routeProgress,lane:r.lane,lap:r.lap}))});
 }
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(selectedMap!=='seattle'&&go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
