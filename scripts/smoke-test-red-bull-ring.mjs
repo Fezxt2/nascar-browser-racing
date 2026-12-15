@@ -125,15 +125,17 @@ try {
 
   const laneBeforeSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.down('a');
-  await page.waitForTimeout(800);
-  await page.keyboard.up('a');
+  try {
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane > before + 0.02; }, laneBeforeSteering, { timeout: 15000 });
+  } finally { await page.keyboard.up('a'); }
   const laneAfterA = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA <= laneBeforeSteering + 0.02) {
     throw new Error('A must move the player toward the left side (increasing lane): before=' + laneBeforeSteering + ', after=' + laneAfterA);
   }
   await page.keyboard.down('d');
-  await page.waitForTimeout(800);
-  await page.keyboard.up('d');
+  try {
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane < before - 0.02; }, laneAfterA, { timeout: 15000 });
+  } finally { await page.keyboard.up('d'); }
   const laneAfterD = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
   if (typeof laneAfterD !== 'number' || laneAfterD >= laneAfterA - 0.02) {
