@@ -5,15 +5,28 @@ export function driveStep(s,dt,input){
  s.steer+=(steerTarget-s.steer)*Math.min(1,dt*8);
  const forward=Math.sin(s.yaw)*s.vx+Math.cos(s.yaw)*s.vz;
  const lateral=Math.cos(s.yaw)*s.vx-Math.sin(s.yaw)*s.vz;
- const speed=Math.max(0,forward);
- s.yaw+=Math.tan(s.steer)*speed/5.2*dt;
- const next=clamp(speed+(input.accel-input.brake*56)*dt,0,input.cap);
- const grip=(input.brake?.9:2.7)/(1+speed/45);
- const slip=lateral*Math.exp(-grip*dt)-Math.tan(s.steer)*speed*dt*2.4;
+ // Brake to zero first; holding brake while stationary engages reverse.
+ const reverseCap=Math.min(input.cap,35/3.6);
+ const braking=input.brake>0,gas=input.throttle===true;
+ let next=forward;
+ if(braking){
+  if(forward>0.05){next=Math.max(0,forward-56*dt);s.reverseHold=0}
+  else if(!gas){s.reverseHold=(s.reverseHold||0)+dt;next=s.reverseHold>=.25?Math.max(-reverseCap,Math.min(0,forward)-12*dt):Math.min(0,forward)}
+  else {next=Math.min(0,forward+56*dt);s.reverseHold=0}
+ }else{
+  s.reverseHold=0;
+  if(gas)next=forward<0?Math.min(0,forward+30*dt):Math.min(input.cap,forward+Math.max(0,input.accel)*dt);
+  else next=Math.sign(forward)*Math.max(0,Math.abs(forward)-5*dt);
+ }
+ const speed=Math.abs(forward);
+ s.yaw+=Math.tan(s.steer)*next/5.2*dt;
+ const grip=(braking?.9:2.7)/(1+speed/45);
+ const slip=lateral*Math.exp(-grip*dt)-Math.tan(s.steer)*next*dt*2.4;
  s.vx=Math.sin(s.yaw)*next+Math.cos(s.yaw)*slip;
  s.vz=Math.cos(s.yaw)*next-Math.sin(s.yaw)*slip;
- const norm=Math.hypot(s.vx,s.vz);if(norm>input.cap&&norm>0){s.vx*=input.cap/norm;s.vz*=input.cap/norm}
- s.speed=Math.hypot(s.vx,s.vz);s.x+=s.vx*dt;s.z+=s.vz*dt;
+ const limit=next<0?reverseCap:input.cap;
+ const norm=Math.hypot(s.vx,s.vz);if(norm>limit&&norm>0){s.vx*=limit/norm;s.vz*=limit/norm}
+ s.speed=Math.hypot(s.vx,s.vz);s.reverse=next<-.05;s.x+=s.vx*dt;s.z+=s.vz*dt;
  return s;
 }
 export function projectProgress(route,x,y,z,previous){

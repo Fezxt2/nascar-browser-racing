@@ -78,7 +78,7 @@ function updateRaceControl(dt){cautionCooldown=Math.max(0,cautionCooldown-dt);if
 function playerSpeedFactor(){return (player.fuel<=0?.72:player.fuel<8?.88:1)*(player.tireWear<12?.78:player.tireWear<30?.9:1)}
 function getBaseSpeedLimit(){if(selectedMap==='seattle')return (350/3.6)*(1-player.damage/130);return (selectedMap==='redbull'?92:cfg.max)*difficultySettings[selectedDifficulty].playerMax*(1-player.damage/130)}
 function getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}
-function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
+function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=selectedMap==='seattle'&&seattleDrive?.reverse?'R':(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
 function shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}
 function updateAutomaticGear(){if(selectedGearbox!=='auto'||player.pitMode)return;while(currentGear<5&&(getEngineRPM()>=SHIFT_UP_RPM||player.speed>=getGearSpeedLimit(currentGear)*.97))currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
 function applyMap(){
@@ -473,7 +473,7 @@ function tickSeattle(dt,throttle,brake,steer){
  const d=seattleDrive,steps=Math.max(1,Math.ceil(dt/.012)),h=dt/steps;
  for(let i=0;i<steps;i++){
   const prev={...d};
-  driveStep(d,h,{steer,accel:throttle?30*GEAR_POWER[currentGear]:-5,brake:brake?1:0,cap:target});
+  driveStep(d,h,{steer,throttle:!!throttle,accel:throttle?30*GEAR_POWER[currentGear]:-5,brake:brake?1:0,cap:target});
   const contact=seattleContact(d);let blocked=false;
   for(const side of [-1,0,1]){const x=side*1.9;for(const z of [-3.6,3.6]){const ax=prev.x+Math.cos(prev.yaw)*x+Math.sin(prev.yaw)*z,az=prev.z-Math.sin(prev.yaw)*x+Math.cos(prev.yaw)*z,bx=d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,bz=d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z;if(seattleWall(ax,prev.y,az,bx,bz))blocked=true}}
   if(!contact||blocked){
@@ -481,10 +481,10 @@ function tickSeattle(dt,throttle,brake,steer){
    if(player.wallCooldown<=0){if(!diff.noDamage)player.damage=Math.min(100,player.damage+2);player.wallCooldown=.5;seattleCollisionCount++}
   }else{d.y=contact.y;d.pitch=contact.pitch;d.roll=contact.roll}
  }
- d.wheelSpin=(d.wheelSpin||0)+d.speed*dt/.588;player.speed=d.speed;
+ d.wheelSpin=(d.wheelSpin||0)+(d.reverse?-1:1)*d.speed*dt/.588;player.speed=d.speed;
  const projected=projectProgress(route,d.x,d.y,d.z,old);
  if(projected.distance<25){player.routeProgress=projected.progress;player.lane=projected.lane}
- pos(player);const gate=Math.floor(player.routeProgress*8);if(gate===d.nextGate){d.nextGate++;if(gate%8===0){player.lap++;if(player.lap>=1){player.last=clock-player.lapStart;player.best=Math.min(player.best,player.last)}player.lapStart=clock;if(player.lap>=cfg.laps){finishRace();return}}}
+ pos(player);const gate=Math.floor(player.routeProgress*8);if(player.routeProgress>old&&gate===d.nextGate){d.nextGate++;if(gate%8===0){player.lap++;if(player.lap>=1){player.last=clock-player.lapStart;player.best=Math.min(player.best,player.last)}player.lapStart=clock;if(player.lap>=cfg.laps){finishRace();return}}}
  if(selectedRaceMode!=='qualifying'){
   player.human=true;stepSeattleAI(route,cars,dt,cautionTimer>0,diff.aiMax);rivals.forEach(r=>{r.hitCooldown=Math.max(0,r.hitCooldown-dt);pos(r)});
   for(const r of rivals){if(player.mesh.position.distanceTo(r.mesh.position)<5&&player.hitCooldown<=0&&r.hitCooldown<=0){seattleCollisionCount++;player.speed*=.75;seattleDrive.vx*=.75;seattleDrive.vz*=.75;seattleDrive.speed=player.speed;r.speed*=.85;player.hitCooldown=r.hitCooldown=.7;if(!diff.noDamage){player.damage=Math.min(100,player.damage+3);r.damage=Math.min(100,r.damage+3)}}}
