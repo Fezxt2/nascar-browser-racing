@@ -247,6 +247,10 @@ try {
     null, { timeout: 240000 });
   const service = await state();
   assert.ok(service.speed < 1, 'Car must stop for service');
+  await page.waitForFunction(() =>
+    document.querySelector('#pitStatus')?.textContent.includes('PIT SERVICE') &&
+    document.querySelector('#speed')?.textContent.trim() === '000',
+  null, { timeout: 30000 });
   await screenshot('pit-service');
   await page.waitForFunction(() => window.__NBR_TEST__?.().singapore?.pitPhase === 'out',
     null, { timeout: 90000 });

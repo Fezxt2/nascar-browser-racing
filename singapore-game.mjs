@@ -121,7 +121,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    this.minimapTime+=dt;if(this.minimapTime>.1){this.minimapTime=0;this.drawMinimap()}
    if(this.aerial){
     const b=this.track.bounds,mx=(b.minX+b.maxX)/2,mz=(b.minZ+b.maxZ)/2;
-    camera.position.set(mx+900,1120,mz+1150);camera.fov=57;camera.updateProjectionMatrix();camera.lookAt(mx,20,mz);
+    camera.position.set(mx+690,850,mz+880);camera.fov=48;camera.updateProjectionMatrix();camera.lookAt(mx,20,mz);
    }
    this.updateAudio(raceStarted&&!paused);
   },
