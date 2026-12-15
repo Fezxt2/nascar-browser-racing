@@ -9,9 +9,9 @@ export class SeattleRoute {
   this.caps=this.p.map((p,i)=>{const a=this.p[wrap(i-12,this.n)],b=this.p[(i+12)%this.n];const u=[p[0]-a[0],p[2]-a[2]],v=[b[0]-p[0],b[2]-p[2]];const angle=Math.acos(clamp((u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)),-1,1));return clamp(Math.sqrt(11*12/Math.max(.002,angle)),12,80)});
  }
  index(progress){const f=wrap(progress,1)*this.n,i=Math.floor(f);return [i,(i+1)%this.n,f-i]}
- limits(progress){const [i,j]=this.index(progress);return [Math.max(this.bounds[i][0],this.bounds[j][0])+3,Math.min(this.bounds[i][1],this.bounds[j][1])-3]}
+ limits(progress,margin=3){const [i,j]=this.index(progress);return [Math.max(this.bounds[i][0],this.bounds[j][0])+margin,Math.min(this.bounds[i][1],this.bounds[j][1])-margin]}
  height(i,lane){const x=clamp((lane-this.offsets[0])/.5,0,48),a=Math.floor(x),b=Math.min(48,a+1);const h=this.heights[i];return Number.isFinite(h[a])&&Number.isFinite(h[b])?h[a]+(h[b]-h[a])*(x-a):this.p[i][1]}
- sample(progress,lane=0){const [i,j,f]=this.index(progress),a=this.p[i],b=this.p[j],before=this.p[wrap(i-3,this.n)],after=this.p[(i+3)%this.n],dx=after[0]-before[0],dz=after[2]-before[2],len=Math.hypot(dx,dz),[lo,hi]=this.limits(progress);lane=clamp(lane,lo,hi);return {x:a[0]+(b[0]-a[0])*f-dz/len*lane,y:this.height(i,lane)*(1-f)+this.height(j,lane)*f,z:a[2]+(b[2]-a[2])*f+dx/len*lane,dx:dx/len,dz:dz/len,lane}}
+ sample(progress,lane=0,margin=3){const [i,j,f]=this.index(progress),a=this.p[i],b=this.p[j],before=this.p[wrap(i-3,this.n)],after=this.p[(i+3)%this.n],dx=after[0]-before[0],dz=after[2]-before[2],len=Math.hypot(dx,dz),[lo,hi]=this.limits(progress,margin);lane=clamp(lane,lo,hi);return {x:a[0]+(b[0]-a[0])*f-dz/len*lane,y:this.height(i,lane)*(1-f)+this.height(j,lane)*f,z:a[2]+(b[2]-a[2])*f+dx/len*lane,dx:dx/len,dz:dz/len,lane}}
  speedCap(progress){const [i]=this.index(progress);let cap=80;for(let k=0;k<=100;k+=5)cap=Math.min(cap,Math.sqrt(this.caps[(i+k)%this.n]**2+2*18*k*this.length/this.n));return cap}
  gap(a,b){return wrap(b-a+.5,1)*this.length-this.length/2}
 }
