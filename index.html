@@ -75,7 +75,7 @@ function draftBoost(car,others,trackLength=null){let best=0;for(const other of o
 function startCaution(seconds=12){if(cautionCooldown>0||cautionTimer>0)return;cautionTimer=seconds;cautionCooldown=28;$("flagStatus").textContent="YELLOW FLAG · SAFETY CAR";$("flagStatus").style.color="#ffd36b";$("msg").textContent="CAUTION · SAFETY CAR";$("msg").classList.remove("hide");effect(420,.35,"triangle",.035)}
 function updateRaceControl(dt){cautionCooldown=Math.max(0,cautionCooldown-dt);if(cautionTimer>0){cautionTimer=Math.max(0,cautionTimer-dt);if(cautionTimer===0){$("flagStatus").textContent="GREEN FLAG";$("flagStatus").style.color="#42d17a";$("msg").classList.add("hide")}}}
 function playerSpeedFactor(){return (player.fuel<=0?.72:player.fuel<8?.88:1)*(player.tireWear<12?.78:player.tireWear<30?.9:1)}
-function getBaseSpeedLimit(){return ((selectedMap==='redbull'||selectedMap==='seattle')?92:cfg.max)*difficultySettings[selectedDifficulty].playerMax*(1-player.damage/130)}
+function getBaseSpeedLimit(){if(selectedMap==='seattle')return (350/3.6)*(1-player.damage/130);return (selectedMap==='redbull'?92:cfg.max)*difficultySettings[selectedDifficulty].playerMax*(1-player.damage/130)}
 function getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}
 function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
 function shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}
@@ -462,7 +462,7 @@ function tickSeattle(dt,throttle,brake,steer){
  const route=seattleRoute,diff=difficultySettings[selectedDifficulty];if(!route)return;
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);updateAutomaticGear();
  const cars=selectedRaceMode==='qualifying'?[player]:[player,...rivals],old=player.routeProgress;
- const target=Math.min(getGearSpeedLimit()*playerSpeedFactor(),route.speedCap(old),cautionTimer>0?42:Infinity,trafficCap(route,player,cars));
+ const target=Math.min(350/3.6,getGearSpeedLimit()*playerSpeedFactor(),cautionTimer>0?42:Infinity);
  player.speed=THREE.MathUtils.clamp(player.speed+(throttle?30*GEAR_POWER[currentGear]:-5)*dt-(brake?56*dt:0),0,target);
  const next=old+player.speed*dt/route.length,[lo,hi]=route.limits(next),wanted=player.lane+steer*7*dt;
  player.lane=THREE.MathUtils.clamp(wanted,lo,hi);
