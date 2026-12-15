@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>NASCAR Browser Racing</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09111a;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}.top{position:fixed;z-index:2;top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;background:linear-gradient(#000b,transparent);font-weight:900;letter-spacing:1px}.logo{font-size:20px;font-style:italic}.logo span{color:#ff4138}.meta{display:flex;gap:15px;font-size:12px;align-items:center}.pause{background:#172433cc;border:1px solid #ffffff66;color:white;border-radius:8px;padding:8px 12px}.hud{position:fixed;z-index:2;left:18px;bottom:18px;display:flex;gap:15px;align-items:end;text-shadow:0 2px 8px #000}.speed{font-size:clamp(48px,10vw,76px);font-weight:1000;font-style:italic;line-height:.9}.speed small{font-size:11px;color:#ff5148}.gearReadout{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;margin-left:7px;padding:0 7px;border:1px solid #ffffff66;border-radius:6px;background:#142333dd;color:#ffd36b;font-size:15px;font-style:normal;vertical-align:middle}.rpmBox{width:clamp(125px,22vw,210px);margin-left:8px;margin-bottom:3px;font-size:11px;font-weight:900}.rpmTop{display:flex;justify-content:space-between;gap:8px;align-items:center}.rpmValue{font-size:16px;color:#fff}.rpmTrack{height:9px;margin-top:5px;background:#ffffff44;border-radius:8px;overflow:hidden}.rpmFill{height:100%;width:0;background:#42d17a;transition:width .08s linear,background .08s linear}.shiftWarning{min-height:14px;margin-top:4px;color:#ffd36b;letter-spacing:1px;font-size:10px}.shiftWarning.limiter{color:#ff5148}.times{font-size:11px;line-height:1.8}.damageBox{position:fixed;z-index:2;right:18px;bottom:18px;width:150px;text-shadow:0 2px 8px #000;font-size:11px}.damageTrack{height:8px;background:#ffffff55;border-radius:8px;overflow:hidden;margin-top:5px}.damageFill{height:100%;width:0;background:#42d17a;transition:width .2s,background .2s}.pitStatus{margin-top:6px;color:#ffd36b;font-weight:900;letter-spacing:1px}.label{position:fixed;z-index:2;top:65px;left:18px;font-size:11px;letter-spacing:2px;font-weight:900;text-shadow:0 2px 8px #000}.count{position:fixed;z-index:2;top:42%;left:50%;transform:translate(-50%,-50%);font-size:100px;font-weight:1000;font-style:italic;text-shadow:0 5px 20px #000}.msg{position:fixed;z-index:2;top:54%;left:50%;transform:translateX(-50%);letter-spacing:3px;font-size:12px;font-weight:bold;text-shadow:0 2px 8px #000}.help{position:fixed;z-index:2;right:18px;bottom:92px;font-size:10px;line-height:2;text-align:right;text-shadow:0 2px 5px #000}.touch{display:none;position:fixed;z-index:3;bottom:14px;left:12px;right:12px;justify-content:space-between}.touch div{display:flex;gap:8px}.touch button{min-width:58px;height:54px;border-radius:12px;border:1px solid #ffffff77;background:#142333dd;color:white;font-weight:900;touch-action:none}.touch #brake{background:#bd2929}.touch #gas{background:#16834c}.touch button{font-size:15px}.menuPanel{width:min(92vw,560px);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:30px;background:linear-gradient(145deg,#17283a,#09121d);border:1px solid #ffffff44;border-radius:18px;text-align:center;box-shadow:0 20px 80px #0009}.menuPanel h1{font-size:34px;font-style:italic;margin:0 0 6px}.menuPanel h1 span{color:#ff4138}.menuPanel p{color:#b8c6d3;font-size:13px;line-height:1.7}.menuPanel button{width:100%;padding:15px;margin-top:10px;border:0;border-radius:9px;background:#df3030;color:white;font-weight:900;font-size:15px}.menuPanel .secondary{background:#34485c}.menuPanel select{width:100%;padding:12px;margin-top:6px;border:1px solid #ffffff44;border-radius:8px;background:#0d1925;color:#fff;font-weight:700}.menuField{text-align:left;margin-top:14px;color:#dbe5ee;font-size:12px;font-weight:900;letter-spacing:1px}.gearboxRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}.gearboxRow button{margin:0;padding:14px 10px;background:#26394d;border:1px solid #ffffff33;text-align:left;font-size:13px;line-height:1.55}.gearboxRow button strong{display:block;font-size:15px;margin-bottom:3px}.gearboxRow button.selected{background:#263f55;border:1px solid #ff7777;box-shadow:0 0 0 2px #ff413833}.gearboxRow button small{color:#b8c6d3;font-size:11px}.touch .gearTouch{background:#45566b;border-color:#ffd36b}.difficultyRow{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:7px}.difficultyRow button{padding:11px 5px;margin:0;background:#26394d;border:1px solid #ffffff33;font-size:12px}.difficultyRow button.selected{background:#b92b2b;border:1px solid #ff7777;box-shadow:0 0 0 2px #ff413833}.hint{font-size:11px!important;color:#8ea2b5!important}.overlay{position:fixed;z-index:5;inset:0;background:#000b;display:grid;place-items:center;overflow-y:auto;padding:16px;overscroll-behavior:contain}.panel{width:min(88vw,350px);padding:28px;background:#101c29;border:1px solid #ffffff44;border-radius:16px;text-align:center}.panel button{width:100%;padding:13px;margin-top:8px;border:0;border-radius:8px;background:#d52e2e;color:#fff;font-weight:900}.hide{display:none!important}@media(pointer:coarse){.touch{display:flex}.help{display:none}.hud{bottom:88px}.damageBox{right:12px;bottom:150px}}@media(max-width:700px){.damageBox{right:12px;bottom:150px}.touch{display:flex}.help{display:none}.hud{bottom:88px}.top{padding:12px}.meta{gap:8px;font-size:10px}.label{top:58px;left:12px}.speed{font-size:52px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09111a;color:#fff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block}.top{position:fixed;z-index:2;top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;background:linear-gradient(#000b,transparent);font-weight:900;letter-spacing:1px}.logo{font-size:20px;font-style:italic}.logo span{color:#ff4138}.meta{display:flex;gap:15px;font-size:12px;align-items:center}.pause{background:#172433cc;border:1px solid #ffffff66;color:white;border-radius:8px;padding:8px 12px}.hud{position:fixed;z-index:2;left:18px;bottom:18px;display:flex;gap:15px;align-items:end;text-shadow:0 2px 8px #000}.speed{font-size:clamp(48px,10vw,76px);font-weight:1000;font-style:italic;line-height:.9}.speed small{font-size:11px;color:#ff5148}.gearReadout{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;margin-left:7px;padding:0 7px;border:1px solid #ffffff66;border-radius:6px;background:#142333dd;color:#ffd36b;font-size:15px;font-style:normal;vertical-align:middle}.rpmBox{width:clamp(125px,22vw,210px);margin-left:8px;margin-bottom:3px;font-size:11px;font-weight:900}.rpmTop{display:flex;justify-content:space-between;gap:8px;align-items:center}.rpmValue{font-size:16px;color:#fff}.rpmTrack{height:9px;margin-top:5px;background:#ffffff44;border-radius:8px;overflow:hidden}.rpmFill{height:100%;width:0;background:#42d17a;transition:width .08s linear,background .08s linear}.shiftWarning{min-height:14px;margin-top:4px;color:#ffd36b;letter-spacing:1px;font-size:10px}.shiftWarning.limiter{color:#ff5148}.times{font-size:11px;line-height:1.8}.damageBox{position:fixed;z-index:2;right:18px;bottom:18px;width:150px;text-shadow:0 2px 8px #000;font-size:11px}.damageTrack{height:8px;background:#ffffff55;border-radius:8px;overflow:hidden;margin-top:5px}.damageFill{height:100%;width:0;background:#42d17a;transition:width .2s,background .2s}.pitStatus{margin-top:6px;color:#ffd36b;font-weight:900;letter-spacing:1px}.label{position:fixed;z-index:2;top:65px;left:18px;font-size:11px;letter-spacing:2px;font-weight:900;text-shadow:0 2px 8px #000}.count{position:fixed;z-index:2;top:42%;left:50%;transform:translate(-50%,-50%);font-size:100px;font-weight:1000;font-style:italic;text-shadow:0 5px 20px #000}.msg{position:fixed;z-index:2;top:54%;left:50%;transform:translateX(-50%);letter-spacing:3px;font-size:12px;font-weight:bold;text-shadow:0 2px 8px #000}.help{position:fixed;z-index:2;right:18px;bottom:92px;font-size:10px;line-height:2;text-align:right;text-shadow:0 2px 5px #000}.touch{display:none;position:fixed;z-index:3;bottom:14px;left:12px;right:12px;justify-content:space-between}.touch div{display:flex;gap:8px}.touch button{min-width:58px;height:54px;border-radius:12px;border:1px solid #ffffff77;background:#142333dd;color:white;font-weight:900;touch-action:none}.touch #brake{background:#bd2929}.touch #gas{background:#16834c}.touch button{font-size:15px}.menuPanel{width:min(92vw,560px);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:30px;background:linear-gradient(145deg,#17283a,#09121d);border:1px solid #ffffff44;border-radius:18px;text-align:center;box-shadow:0 20px 80px #0009}.menuPanel h1{font-size:34px;font-style:italic;margin:0 0 6px}.menuPanel h1 span{color:#ff4138}.menuPanel p{color:#b8c6d3;font-size:13px;line-height:1.7}.menuPanel button{width:100%;padding:15px;margin-top:10px;border:0;border-radius:9px;background:#df3030;color:white;font-weight:900;font-size:15px}.menuPanel button:disabled{opacity:.6;cursor:wait}.menuPanel .secondary{background:#34485c}.menuPanel select{width:100%;padding:12px;margin-top:6px;border:1px solid #ffffff44;border-radius:8px;background:#0d1925;color:#fff;font-weight:700}.menuField{text-align:left;margin-top:14px;color:#dbe5ee;font-size:12px;font-weight:900;letter-spacing:1px}.gearboxRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}.gearboxRow button{margin:0;padding:14px 10px;background:#26394d;border:1px solid #ffffff33;text-align:left;font-size:13px;line-height:1.55}.gearboxRow button strong{display:block;font-size:15px;margin-bottom:3px}.gearboxRow button.selected{background:#263f55;border:1px solid #ff7777;box-shadow:0 0 0 2px #ff413833}.gearboxRow button small{color:#b8c6d3;font-size:11px}.touch .gearTouch{background:#45566b;border-color:#ffd36b}.difficultyRow{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:7px}.difficultyRow button{padding:11px 5px;margin:0;background:#26394d;border:1px solid #ffffff33;font-size:12px}.difficultyRow button.selected{background:#b92b2b;border:1px solid #ff7777;box-shadow:0 0 0 2px #ff413833}.hint{font-size:11px!important;color:#8ea2b5!important}.overlay{position:fixed;z-index:5;inset:0;background:#000b;display:grid;place-items:center;overflow-y:auto;padding:16px;overscroll-behavior:contain}.panel{width:min(88vw,350px);padding:28px;background:#101c29;border:1px solid #ffffff44;border-radius:16px;text-align:center}.panel button{width:100%;padding:13px;margin-top:8px;border:0;border-radius:8px;background:#d52e2e;color:#fff;font-weight:900}.hide{display:none!important}@media(pointer:coarse){.touch{display:flex}.help{display:none}.hud{bottom:88px}.damageBox{right:12px;bottom:150px}}@media(max-width:700px){.damageBox{right:12px;bottom:150px}.touch{display:flex}.help{display:none}.hud{bottom:88px}.top{padding:12px}.meta{gap:8px;font-size:10px}.label{top:58px;left:12px}.speed{font-size:52px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -14,7 +14,7 @@
 <div class="hud"><div><div class="speed"><span id="speed">000</span><small> KM/H</small><span class="gearReadout" id="gearReadout">A1</span></div></div><div class="rpmBox"><div class="rpmTop"><span>ENGINE RPM</span><span class="rpmValue" id="rpmValue">0900</span></div><div class="rpmTrack"><div class="rpmFill" id="rpmFill"></div></div><div class="shiftWarning" id="shiftWarning"></div></div><div class="times">TIME <b id="currentTime">00:00.000</b><br>BEST <b id="best">--:--.---</b><br>LAST <b id="last">--:--.---</b></div></div>
 <div class="damageBox">DAMAGE <b id="damageText">0%</b><div class="damageTrack"><div class="damageFill" id="damageFill"></div></div><div>FUEL <b id="fuelText">100%</b></div><div class="damageTrack"><div id="fuelFill" class="damageFill" style="width:100%;background:#42a5f5"></div></div><div>TIRES <b id="tireText">100%</b></div><div class="damageTrack"><div id="tireFill" class="damageFill" style="width:100%;background:#ffd36b"></div></div><div class="pitStatus" id="pitStatus">P = ENTER PIT</div><div id="flagStatus" style="margin-top:5px;color:#42d17a;font-weight:900">GREEN FLAG</div></div><div class="help">W / ↑ GAS<br>A / D OR ← → STEER<br>S / ↓ BRAKE<br>Q / E = GEAR DOWN / UP<br>P = ENTER PIT</div>
 <div class="touch"><div><button id="left">◀</button><button id="right">▶</button></div><div><button id="brake">BRAKE</button><button id="gas">GAS</button><button id="pit" style="background:#a66b19">PIT</button><button id="gearDown" class="gearTouch hide">Q −</button><button id="gearUp" class="gearTouch hide">E +</button></div></div>
-<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option><option value="redbull">RED BULL RING · 2025</option><option value="seattle">SEATTLE CIRCUIT · LOCAL GLB (EXPERIMENTAL)</option></select><div id="seattleFiles" class="hide"><p class="hint">Seattle: select your original seattle.glb and measured route JSON. Files stay on this device.</p><label>GLB <input type="file" id="seattleModel" accept=".glb"></label><br><label>Route <input type="file" id="seattleData" accept=".json"></label></div><div class="menuField">รูปแบบการแข่งขัน / SESSION</div><select id="raceModeSelect"><option value="race">QUICK RACE · 5 LAPS</option><option value="qualifying">QUALIFYING · 1 LAP TIME TRIAL</option></select><div class="menuField">มุมกล้อง / CAMERA VIEW</div><select id="cameraSelect"><option value="dynamic">DYNAMIC CHASE · กล้องปรับตามความเร็ว</option><option value="close">CLOSE CHASE · กล้องตามใกล้</option><option value="bumper">LOW BUMPER · มุมกันชนหน้า</option></select><p class="hint">ระหว่างแข่งกด C เพื่อสลับมุมกล้อง</p><div class="menuField">ระบบเกียร์ / TRANSMISSION</div><div class="gearboxRow"><button type="button" data-gearbox="auto" class="selected"><strong>เกียร์อัตโนมัติ</strong>AUTOMATIC<small>ระบบเปลี่ยนเกียร์ให้เอง</small></button><button type="button" data-gearbox="manual"><strong>เกียร์ธรรมดา</strong>MANUAL<small>Q ลดเกียร์ · E เพิ่มเกียร์</small></button></div><p class="hint" id="gearboxHint">เกียร์อัตโนมัติ · ระบบเลือกเกียร์ตามความเร็ว</p><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><p class="hint">3D model by Tyler_Dave (Sketchfab), CC BY.</p><p class="hint" id="modelHint">เลือก Red Bull Ring เพื่อโหลดโมเดลสนาม 3D ต้นฉบับ</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
+<div class="overlay" id="mainMenu"><div class="menuPanel"><h1>NBR <span>RACING</span></h1><p>3D STOCK CAR · QUICK RACE · 8 DRIVERS · 5 LAPS</p><div class="menuField">เลือกสนามแข่ง / SELECT MAP</div><select id="mapSelect"><option value="day">DAYTONA OVAL · DAY</option><option value="night">DAYTONA OVAL · NIGHT</option><option value="redbull">RED BULL RING · 2025</option><option value="seattle">SEATTLE CIRCUIT (EXPERIMENTAL)</option></select><div class="menuField">รูปแบบการแข่งขัน / SESSION</div><select id="raceModeSelect"><option value="race">QUICK RACE · 5 LAPS</option><option value="qualifying">QUALIFYING · 1 LAP TIME TRIAL</option></select><div class="menuField">มุมกล้อง / CAMERA VIEW</div><select id="cameraSelect"><option value="dynamic">DYNAMIC CHASE · กล้องปรับตามความเร็ว</option><option value="close">CLOSE CHASE · กล้องตามใกล้</option><option value="bumper">LOW BUMPER · มุมกันชนหน้า</option></select><p class="hint">ระหว่างแข่งกด C เพื่อสลับมุมกล้อง</p><div class="menuField">ระบบเกียร์ / TRANSMISSION</div><div class="gearboxRow"><button type="button" data-gearbox="auto" class="selected"><strong>เกียร์อัตโนมัติ</strong>AUTOMATIC<small>ระบบเปลี่ยนเกียร์ให้เอง</small></button><button type="button" data-gearbox="manual"><strong>เกียร์ธรรมดา</strong>MANUAL<small>Q ลดเกียร์ · E เพิ่มเกียร์</small></button></div><p class="hint" id="gearboxHint">เกียร์อัตโนมัติ · ระบบเลือกเกียร์ตามความเร็ว</p><div class="menuField">เลือกระดับความยาก / DIFFICULTY</div><div class="difficultyRow"><button type="button" data-difficulty="easy" class="selected">ง่าย<br>EASY</button><button type="button" data-difficulty="medium">กลาง<br>MEDIUM</button><button type="button" data-difficulty="hard">ยาก<br>HARD</button></div><p class="hint" id="difficultyHint">รถขับช้าลง · ไม่มีดาเมจจากการชน</p><p class="hint">3D model by Tyler_Dave (Sketchfab), CC BY.</p><p class="hint" id="modelHint" role="status" aria-live="polite">สนามและเส้นทางจะโหลดอัตโนมัติเมื่อเลือกสนาม</p><button id="startRace">▶ เล่นเกม</button><button class="secondary" id="showControls">HOW TO PLAY</button><p class="hint" id="controlHint">กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ</p></div></div><div class="overlay hide" id="overlay"><div class="panel"><h2>RACE PAUSED</h2><button id="resume">RESUME</button><button id="restart" style="background:#33465b">RESTART RACE</button><button id="toMenu" style="background:#182b3c">MAIN MENU</button></div></div><div class="overlay hide" id="resultOverlay"></div>
 <script type="module">
 import * as THREE from 'three';
 import {SeattleRoute,trafficCap,stepSeattleAI} from './seattle-route.mjs';
@@ -49,6 +49,15 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.00015;
 const cfg = { a: 340, b: 210, ia: 304, ib: 174, laps: 5, max: 96 };
 let selectedDifficulty='easy',selectedMap='day',selectedGearbox='auto',selectedCamera='dynamic',selectedRaceMode='race';
+let raceStarting=false;
+const mapLoadHints={redbull:'Red Bull Ring · โหลดสนามและเส้นทางอัตโนมัติ',seattle:'Seattle · โหลดสนามและเส้นทางอัตโนมัติ'};
+function updateMapLoadingUI(){
+ const state=selectedMap==='seattle'?seattleModelState:selectedMap==='redbull'?redBullModelState:'loaded',loading=state==='loading';
+ const start=$('startRace');start.disabled=loading||raceStarting;start.setAttribute('aria-busy',String(loading||raceStarting));
+ start.textContent=loading?'กำลังโหลดสนาม…':raceStarting?'กำลังเตรียมการแข่งขัน…':state==='error'?'↻ ลองโหลดสนามอีกครั้ง':'▶ เล่นเกม';
+ $('modelHint').textContent=mapLoadHints[selectedMap]||'เลือกสนามแล้วกดเล่นเกมได้เลย';
+}
+function setMapLoadHint(map,message){mapLoadHints[map]=message;updateMapLoadingUI()}
 let currentGear=1;
 const GEAR_SPEED_RATIOS=[0,.23,.42,.61,.80,1];
 const GEAR_POWER=[0,1.42,1.18,1,.86,.74];
@@ -96,7 +105,7 @@ function applyMap(){
  if(typeof pitGarageModel!=='undefined')pitGarageModel.visible=!rbr;
  if(typeof redBullGroup!=='undefined')redBullGroup.visible=!seattle&&rbr&&redBullModelState==='loaded';
  ground.visible=!seattle;
- seattleGroup.visible=seattle&&seattleModelState==='loaded';$('seattleFiles').classList.toggle('hide',!seattle);$('pit').classList.toggle('hide',seattle);
+ seattleGroup.visible=seattle&&seattleModelState==='loaded';$('pit').classList.toggle('hide',seattle);
  if(typeof player!=='undefined'){const scale=rbr?0.84:1;player.mesh.scale.setScalar(scale);rivals.forEach(r=>r.mesh.scale.setScalar(scale))}
  const label=$('mapLabel');if(label)label.textContent=seattle?'SEATTLE CIRCUIT · NO PIT · CAR #24':rbr?'RED BULL RING · 2025 · CAR #24':night?'DAYTONA OVAL · NIGHT · CAR #24':'DAYTONA OVAL · DAY · CAR #24';
 }
@@ -373,7 +382,7 @@ let redBullModelState='idle',redBullModelPromise=null;
 async function loadRedBullModel(){
  if(redBullModelState==='loaded')return true;
  if(redBullModelPromise)return redBullModelPromise;
- redBullModelState='loading';$('modelHint').textContent='กำลังโหลดโมเดลสนาม 3D ต้นฉบับ...';
+ redBullModelState='loading';setMapLoadHint('redbull','กำลังโหลดโมเดลสนาม Red Bull Ring 3D ต้นฉบับ...');
  redBullModelPromise=(async()=>{
   try{
    await initializeRbrRoute();
@@ -381,7 +390,7 @@ async function loadRedBullModel(){
    const gltf=await new Promise((resolve,reject)=>{
     const loader=new GLTFLoader();
     loader.load('./assets/redbull-ring-2025-layout.glb',resolve,event=>{
-     if(event.total){const pct=Math.round(event.loaded/event.total*100);$('modelHint').textContent='กำลังโหลดโมเดล Red Bull Ring 3D · '+pct+'%'}
+     if(event.total){const pct=Math.round(event.loaded/event.total*100);setMapLoadHint('redbull','กำลังโหลดโมเดล Red Bull Ring 3D · '+pct+'%')}
     },reject);
    });
    const scale=Number(rbrRouteData.scale)||.72,origin=rbrRouteData.origin||[0,0,0];
@@ -390,13 +399,13 @@ async function loadRedBullModel(){
    gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false}});
    redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);
    redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
-   $('modelHint').textContent='โหลดโมเดล 3D ต้นฉบับสำเร็จ';
+   setMapLoadHint('redbull','โหลดโมเดล 3D ต้นฉบับสำเร็จ · Red Bull Ring พร้อมเล่น');
    return true;
   }catch(error){
    console.error('Red Bull Ring GLB load failed',error);
    redBullModelState='error';redBullModelPromise=null;
-   $('modelHint').textContent='โหลด Red Bull Ring ไม่สำเร็จ · ตรวจสอบไฟล์ route JSON และ GLB ใน assets แล้วลองใหม่';
-   $('pitStatus').textContent='RED BULL MODEL FILE MISSING';
+   setMapLoadHint('redbull','โหลด Red Bull Ring ไม่สำเร็จ · กดลองโหลดสนามอีกครั้ง');
+   if(selectedMap==='redbull')$('pitStatus').textContent='RED BULL MODEL FILE MISSING';
    return false;
   }
  })();
@@ -445,7 +454,7 @@ async function initializeRbrRoute(){
 }
 redBullGroup.visible=false;
 const seattleGroup=new THREE.Group();scene.add(seattleGroup);seattleGroup.visible=false;
-let seattleRoute=null,seattleModelState='idle',seattleLoadedFiles=null,seattleCollisionCount=0;
+let seattleRoute=null,seattleModelState='idle',seattleModelPromise=null,seattleCollisionCount=0;
 let seattleDrive=null,seattleMeshes=[],seattleBoxes=[],seattleCandidates=[],seattleGrid=new Map(),seattleGlobal=[],seattleSeen=new Set();
 const seattleRay=new THREE.Raycaster(),seattleOrigin=new THREE.Vector3(),seattleDir=new THREE.Vector3(),seattleNormal=new THREE.Vector3(),seattleHits=[],SEATTLE_CELL=48;
 function seattleRayHits(objects){seattleHits.length=0;seattlePerf.rays++;return seattleRay.intersectObjects(objects,false,seattleHits)}
@@ -497,21 +506,43 @@ function seattleProbe(d,prev){
  }}return {contact,blocked:false};
 }
 async function loadSeattle(){
- const glb=$('seattleModel').files[0],data=$('seattleData').files[0];
- if(!glb||!data){$('modelHint').textContent='Seattle: select original GLB and measured route JSON first.';return false}
- if(seattleModelState==='loading')return false;
- if(seattleModelState==='loaded'&&seattleLoadedFiles?.[0]===glb&&seattleLoadedFiles?.[1]===data)return true;
- seattleModelState='loading';$('modelHint').textContent='Seattle: validating local model and route...';
- try{
-  const d=JSON.parse(await data.text()),buffer=await glb.arrayBuffer();
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(hash!==d.sourceSha256||hash!=='0d10865afdc1cb66bd18225303adb61ca73b50ea0b6fca13085a8c22d05c571c')throw Error('GLB does not match the measured Seattle route');
-  const route=new SeattleRoute(d);
-  const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-  const gltf=await new GLTFLoader().parseAsync(buffer,'');
-  seattleGroup.clear();gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
-  seattleGroup.add(gltf.scene);seattleGroup.updateMatrixWorld(true);buildSeattleCollision(gltf.scene);seattleDrive=null;seattleRoute=route;seattleLoadedFiles=[glb,data];seattleModelState='loaded';$('modelHint').textContent='Seattle: original model and measured route loaded.';applyMap();return true;
- }catch(e){console.error(e);seattleModelState='error';$('modelHint').textContent='Seattle: '+e.message;return false}
+ if(seattleModelState==='loaded')return true;
+ if(seattleModelPromise)return seattleModelPromise;
+ seattleModelState='loading';setMapLoadHint('seattle','กำลังโหลดสนามและเส้นทาง Seattle อัตโนมัติ…');
+ seattleModelPromise=(async()=>{
+  const controller=new AbortController();
+  try{
+   async function readAsset(url,format){
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw Error('Seattle asset request failed: '+response.status+' '+url);
+    return response[format]();
+   }
+   const [modelBytes,d]=await Promise.all([
+    readAsset('./assets/seattle.glb.gz','arrayBuffer'),
+    readAsset('./assets/seattle-route-with-bounds.json','json')
+   ]);
+   setMapLoadHint('seattle','กำลังตรวจสอบสนามและเส้นทาง Seattle…');
+   let buffer=modelBytes;
+   const header=new Uint8Array(buffer,0,Math.min(2,buffer.byteLength));
+   // A server may already decode Content-Encoding: gzip; only unpack gzip bytes.
+   if(header[0]===0x1f&&header[1]===0x8b){
+    if(typeof DecompressionStream==='undefined')throw Error('This browser cannot decompress the Seattle model');
+    buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+   }
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
+   if(hash!==d.sourceSha256||hash!=='0d10865afdc1cb66bd18225303adb61ca73b50ea0b6fca13085a8c22d05c571c')throw Error('GLB does not match the measured Seattle route');
+   const route=new SeattleRoute(d);
+   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+   const gltf=await new GLTFLoader().parseAsync(buffer,'');
+   seattleGroup.clear();gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+   seattleGroup.add(gltf.scene);seattleGroup.updateMatrixWorld(true);buildSeattleCollision(gltf.scene);seattleDrive=null;seattleRoute=route;seattleModelState='loaded';
+   setMapLoadHint('seattle','โหลดสนามและเส้นทาง Seattle สำเร็จ · พร้อมเล่น');if(selectedMap==='seattle')applyMap();return true;
+  }catch(e){
+   controller.abort();console.error('Seattle track load failed',e);seattleModelState='error';
+   setMapLoadHint('seattle','โหลดสนาม Seattle ไม่สำเร็จ · กดลองโหลดสนามอีกครั้ง');return false;
+  }finally{seattleModelPromise=null}
+ })();
+ return seattleModelPromise;
 }
 function tickSeattle(dt,throttle,brake,steer){
  const route=seattleRoute,diff=difficultySettings[selectedDifficulty];if(!route)return;
@@ -840,16 +871,24 @@ if(new URLSearchParams(location.search).get('test')==='1'){
 pos(player);rivals.forEach(pos);requestAnimationFrame(frame);
 $('pit').onclick=()=>{if(selectedMap!=='seattle'&&go&&!raceOver&&!player.pitMode&&!pitRequested){pitRequested=true;$('pitStatus').textContent='PIT REQUESTED · NEXT LAP';effect(320,.12,'sine',.025)}};
 $('raceModeSelect').onchange=e=>{selectedRaceMode=e.target.value};
-$('mapSelect').onchange=async e=>{selectedMap=e.target.value;applyMap();if(selectedMap==='seattle')$('modelHint').textContent='Seattle: choose local GLB and measured route JSON.';if(selectedMap==='redbull'){const ready=await loadRedBullModel();if(ready){applyMap();pos(player);rivals.forEach(pos)}}};
+$('mapSelect').onchange=async e=>{
+ const map=e.target.value;selectedMap=map;applyMap();updateMapLoadingUI();
+ const ready=map==='seattle'?await loadSeattle():map==='redbull'?await loadRedBullModel():true;
+ if(ready&&selectedMap===map){applyMap();pos(player);rivals.forEach(pos)}
+};
 document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.onclick=()=>{selectedDifficulty=btn.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('selected',x===btn));$('difficultyHint').textContent=selectedDifficulty==='easy'?'รถขับช้าลง · ไม่มีดาเมจจากการชน · ไม่ต้องเข้า Pit':selectedDifficulty==='medium'?'ความเร็วปกติ · มีดาเมจและการซ่อมใน Pit':'AI ขับเร็วเท่ารถคุณ · เปลี่ยนไลน์และแซงอย่างดุดัน'});
 $('cameraSelect').onchange=e=>setCameraMode(e.target.value);setCameraMode(selectedCamera);document.querySelectorAll('[data-gearbox]').forEach(btn=>btn.onclick=()=>{selectedGearbox=btn.dataset.gearbox;currentGear=1;document.querySelectorAll('[data-gearbox]').forEach(x=>x.classList.toggle('selected',x===btn));$('gearboxHint').textContent=selectedGearbox==='auto'?'เกียร์อัตโนมัติ · ระบบเลือกเกียร์ตามความเร็ว':'เกียร์ธรรมดา · กด E เพิ่มเกียร์ และ Q ลดเกียร์';updateGearHUD()});
 $('gearDown').onclick=()=>shiftGear(-1);$('gearUp').onclick=()=>shiftGear(1);
 applyMap();
 $('startRace').onclick=async()=>{
- startEngineAudio();
- if(selectedMap==='seattle'){if(!await loadSeattle()||selectedMap!=='seattle')return;}
- if(selectedMap==='redbull'&&!await loadRedBullModel())return;
- raceStarted=true;reset();$('mainMenu').classList.add('hide');
+ if(raceStarting)return;
+ const map=selectedMap;raceStarting=true;updateMapLoadingUI();startEngineAudio();
+ try{
+  if(map==='seattle'&&!await loadSeattle())return;
+  if(map==='redbull'&&!await loadRedBullModel())return;
+  if(selectedMap!==map)return;
+  raceStarted=true;reset();$('mainMenu').classList.add('hide');
+ }finally{raceStarting=false;updateMapLoadingUI()}
 };let controlsExpanded=false;$('showControls').onclick=()=>{controlsExpanded=!controlsExpanded;$('controlHint').textContent=controlsExpanded?'คอมพิวเตอร์: W/↑ คันเร่ง · A/D เลี้ยว · S/↓ เบรก · Q/E เปลี่ยนเกียร์ (โหมดธรรมดา) | มือถือ: GAS, BRAKE, เลี้ยว และปุ่มเกียร์':'กด GAS เพื่อเร่ง · ใช้ซ้าย/ขวาเพื่อเปลี่ยนไลน์ · กด BRAKE เพื่อชะลอ'};$('pause').onclick=()=>{paused=true;$('overlay').classList.remove('hide')};$('resume').onclick=()=>{paused=false;$('overlay').classList.add('hide')};$('restart').onclick=()=>{reset();raceStarted=true;paused=false;$('overlay').classList.add('hide')};$('toMenu').onclick=()=>{cfg.laps=5;rivals.forEach(r=>r.mesh.visible=true);paused=false;raceStarted=false;go=false;$('overlay').classList.add('hide');$('mainMenu').classList.remove('hide');$('count').classList.add('hide');$('msg').classList.add('hide');player.speed=0};
 addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false)});document.addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(keys).forEach(k=>keys[k]=false)});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
