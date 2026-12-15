@@ -26,8 +26,12 @@ export function createSingaporeScene(THREE, track, options = {}) {
   const group = new THREE.Group();
   group.name = 'SG_Singapore_City';
   const random = randomSequence();
+  const landscapeRandom = randomSequence(914205);
   const materials = new Set(), textures = new Set(), geometries = new Set();
   const pools = new Map(), detailGroups = [];
+  const landscapeLodGeometries = new Map(), landscapeLodBatches = [];
+  let landscapeLodX = Infinity, landscapeLodZ = Infinity, landscapeLodQuality = '', sceneTrianglesReady = false;
+  const landscapeObstacles = [], plantingFootprints = [], treeLocations = [];
   const mutableColor = new THREE.Color();
   const dummy = new THREE.Object3D();
   const halfWidth = track.roadHalfWidth || 12;
@@ -41,6 +45,8 @@ export function createSingaporeScene(THREE, track, options = {}) {
   let disposed = false;
   const stats = {
     buildings: 0, shophouses: 0, lamps: 0, palms: 0, garages: 8, rainDrops: 0,
+    broadleafTrees: 0, shrubs: 0, flowerBeds: 0, landscapedPockets: 0, parkBenches: 0,
+    greeneryClearanceViolations: 0, minGreeneryRoadMargin: Infinity, minGreeneryPitMargin: Infinity,
     crowd: 0, landmarkCount: 5,
     landmarks: ['Marina Skypark', 'Singapore Flyer', 'ArtScience Garden', 'Esplanade Domes', 'Civic Hotel'],
     sceneryDrawCalls: 0, sceneryTriangles: 0, nonFinitePositions: 0, quality, weather, wetness,
@@ -324,6 +330,36 @@ export function createSingaporeScene(THREE, track, options = {}) {
       !exclusionZones.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + radius) &&
       !(x > 575 && x < 670 && z > -220 && z < 400);
   }
+  function reserveLandscapeSpace(x, z, width, depth, yaw = 0) {
+    landscapeObstacles.push({ x, z, halfWidth: width / 2, halfDepth: depth / 2, c: Math.cos(yaw), s: Math.sin(yaw) });
+  }
+  function pitClearance(x, z) {
+    let best = Infinity;
+    const points = track.pit.points;
+    for (let i = 0; i < points.length - 1; i += 2) {
+      const a = points[i], b = points[Math.min(points.length - 1, i + 2)];
+      const dx = b[0] - a[0], dz = b[2] - a[2], lengthSquared = dx * dx + dz * dz;
+      const t = lengthSquared ? clamp(((x - a[0]) * dx + (z - a[2]) * dz) / lengthSquared, 0, 1) : 0;
+      best = Math.min(best, (x - a[0] - dx * t) ** 2 + (z - a[2] - dz * t) ** 2);
+    }
+    return Math.sqrt(best);
+  }
+  function clearForPlanting(x, z, radius, tall = false) {
+    if (worldClearance(x, z) < halfWidth + radius + 2.1 ||
+        pitClearance(x, z) < (track.pit.halfWidth || 5.5) + radius + 2.1 || inBay(x, z, radius + 3)) return false;
+    if (tall && exclusionZones.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + radius)) return false;
+    for (const obstacle of landscapeObstacles) {
+      const dx = x - obstacle.x, dz = z - obstacle.z;
+      const localX = dx * obstacle.c - dz * obstacle.s, localZ = dx * obstacle.s + dz * obstacle.c;
+      const ex = Math.max(0, Math.abs(localX) - obstacle.halfWidth);
+      const ez = Math.max(0, Math.abs(localZ) - obstacle.halfDepth);
+      if (ex * ex + ez * ez < (radius + 0.9) ** 2) return false;
+    }
+    return true;
+  }
+  function recordPlanting(x, z, radius, tall = false) {
+    plantingFootprints.push({ x, z, radius, tall });
+  }
   function finalizePools() {
     // Flatten static local transforms into a few world-space instance batches.
     // Landmark/garage marker groups remain inspectable, while moving wheel and crew
@@ -338,19 +374,21 @@ export function createSingaporeScene(THREE, track, options = {}) {
         ancestor = ancestor.parent;
       }
       const parent = dynamic ? source.parent : group;
-      const key = parent.uuid + '/' + source.geometry.uuid + '/' + source.material.uuid;
-      let destination = merged.get(key);
-      if (!destination) {
-        destination = { geometry: source.geometry, material: source.material, parent, entries: [], sources: new Set() };
-        merged.set(key, destination);
-      }
-      destination.sources.add(source.parent.name);
       for (const item of source.entries) {
         dummy.position.set(item.x, item.y, item.z);
         dummy.rotation.set(item.pitch, item.yaw, item.roll, 'YXZ');
         dummy.scale.set(item.sx, item.sy, item.sz); dummy.updateMatrix();
         const matrix = dummy.matrix.clone();
         if (!dynamic) matrix.premultiply(source.parent.matrixWorld).premultiply(worldToGroup);
+        const cellSize = source.parent.userData.spatialBatchCell || 0;
+        const cell = cellSize ? Math.floor(matrix.elements[12] / cellSize) + '_' + Math.floor(matrix.elements[14] / cellSize) : '';
+        const key = parent.uuid + '/' + source.geometry.uuid + '/' + source.material.uuid + '/' + cell;
+        let destination = merged.get(key);
+        if (!destination) {
+          destination = { geometry: source.geometry, material: source.material, parent, entries: [], sources: new Set(), cell };
+          merged.set(key, destination);
+        }
+        destination.sources.add(source.parent.name);
         destination.entries.push({ ...item, matrix });
       }
     }
@@ -366,7 +404,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
         geometry.setAttribute('aWindowScale', new THREE.InstancedBufferAttribute(repeats, 2));
       }
       const batched = new THREE.InstancedMesh(geometry, pool.material, pool.entries.length);
-      batched.name = pool.parent.name + '_' + pool.material.name + '_Batch';
+      batched.name = pool.parent.name + '_' + pool.material.name + '_Batch' + (pool.cell ? '_' + pool.cell : '');
       batched.userData.sourceGroups = [...pool.sources];
       for (let i = 0; i < pool.entries.length; i++) {
         const item = pool.entries[i];
@@ -376,6 +414,12 @@ export function createSingaporeScene(THREE, track, options = {}) {
       batched.instanceMatrix.needsUpdate = true;
       if (batched.instanceColor) batched.instanceColor.needsUpdate = true;
       batched.computeBoundingSphere();
+      const distantGeometry = landscapeLodGeometries.get(geometry);
+      if (distantGeometry) landscapeLodBatches.push({
+        mesh: batched, near: geometry, far: distantGeometry,
+        x: batched.boundingSphere.center.x, z: batched.boundingSphere.center.z,
+        radius: batched.boundingSphere.radius
+      });
       pool.parent.add(batched);
     }
     pools.clear();
@@ -525,6 +569,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     const n = normal(p), yaw = Math.atan2(-n.x, -n.z);
     const g = new THREE.Group(); g.name = 'SG_Garage_' + (i + 1);
     g.position.set(p.x + n.x * 15.4, p.y, p.z + n.z * 15.4); g.rotation.y = yaw; pitGroup.add(g);
+    reserveLandscapeSpace(g.position.x, g.position.z, 19.3, 18.6, yaw);
     const teamColor = [0x59d4dc, 0xdd575c, 0xe8c967, 0x6baad7, 0x9381bb, 0x69b4a0, 0xd79862, 0x8ea5bd][i];
     box(17.8, 0.15, 17, 0, 0, 0, 0x81929c, stone, 0, g);
     box(17.8, 9.4, 0.65, 0, 4.7, -8, 0x203948, stone, 0, g);
@@ -571,6 +616,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
 
   // Buildings share a single window atlas and instance their walls and roof furniture.
   function building(x, z, w, d, height, yaw = 0, color = 0x90a7b3, parent = group) {
+    reserveLandscapeSpace(x, z, w + 1.2, d + 1.2, yaw);
     box(w, height, d, x, height / 2, z, color, glass, yaw, parent);
     box(w + 0.7, 0.8, d + 0.7, x, height + 0.4, z, 0x526775, metal, yaw, parent);
     box(w * 0.6, 2.6, d * 0.6, x, height + 2.1, z, 0x213d4e, stone, yaw, parent);
@@ -606,6 +652,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     const height = 9.8 + (i % 3) * 1.6;
     const parent = new THREE.Group(); parent.position.set(near.x, 0, near.z); parent.rotation.y = yaw;
     parent.name = 'SG_Shophouse_Row_' + i; shops.add(parent);
+    reserveLandscapeSpace(near.x + Math.sin(yaw) * 0.55, near.z + Math.cos(yaw) * 0.55, 11.2, 17.4, yaw);
     box(9.8, height, 14, 0, height / 2, 0, shopColors[i % shopColors.length], stone, 0, parent);
     instance(roofGeometry, stone, 0, height + 0.2, 0, 10.8, 2.6, 15.2, 0x784c48, 0, parent);
     box(10.5, 0.2, 1.7, 0, 4.1, 7.45, 0xc4c6b6, stone, 0, parent);
@@ -621,6 +668,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
 
   // Iconic three-tower skypark. This is an original stylised architectural model.
   const skypark = namedGroup('SG_Marina_Skypark', 335, 0, 165, -0.17);
+  reserveLandscapeSpace(335, 165, 186, 48, -0.17);
   for (let i = -1; i <= 1; i++) {
     const x = i * 42;
     box(26, 116, 29, x, 58, 0, 0xacbac1, glass, 0, skypark);
@@ -647,6 +695,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
 
   // The observation wheel has a slow rotating rim and upright-looking rounded capsules.
   const flyer = namedGroup('SG_Singapore_Flyer', 435, 0, 25, -0.34);
+  reserveLandscapeSpace(435, 25, 112, 47, -0.34);
   box(58, 5, 37, 0, 2.5, 0, 0x233e4d, glass, 0, flyer);
   box(63, 0.6, 41, 0, 5.3, 0, 0x839b9e, metal, 0, flyer);
   for (const x of [-22, 22]) {
@@ -673,6 +722,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
 
   // Lotus-inspired waterfront pavilion.
   const arts = namedGroup('SG_ArtScience_Garden', 238, 0, 105, 0.2);
+  reserveLandscapeSpace(238, 105, 66, 66, 0.2);
   instance(unitCylinder, metal, 0, 1.4, 0, 32, 2.8, 28, 0x456976, 0, arts);
   instance(unitCylinder, glass, 0, 7, 0, 13, 12, 13, 0xbbc5c6, 0, arts);
   const petalPositions = [], petalIndices = [];
@@ -698,6 +748,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
   sign(13, 17, 2.7, 237, 4.5, 140, 0.2);
 
   const domes = namedGroup('SG_Esplanade_Domes', -175, 0, -175, 0.2);
+  reserveLandscapeSpace(-175, -175, 156, 64, 0.2);
   const domeMaterial = standard('SG_Dome_Skin', { color: 0x8ca79f, vertexColors: false, metalness: 0.6, roughness: 0.48, emissive: 0x123b3a });
   const domeLineMaterial = keepMaterial(new THREE.LineBasicMaterial({ color: 0x2a4f53, transparent: true, opacity: 0.65 }));
   for (const x of [-37, 37]) {
@@ -710,6 +761,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     box(69, 0.18, 0.3, x, 3.1, 29.8, 0xe4c89b, emissive, 0, domes);
   }
   const civic = namedGroup('SG_Civic_Hotel', -407, 0, 120, -0.28);
+  reserveLandscapeSpace(-407, 120, 102, 57, -0.28);
   box(93, 22, 46, 0, 11, 0, 0xb5b8a7, stone, 0, civic);
   box(98, 1.4, 50, 0, 22.7, 0, 0xc2c1ab, stone, 0, civic);
   box(75, 1.3, 36, 0, 24.1, 0, 0x697d70, metal, 0, civic);
@@ -733,6 +785,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     box(0.08, 0.08, 17.6, p.x, 1.1, p.z, 0xb2dbd8, emissive, yaw);
   }
   const bridge = namedGroup('SG_Helix_Footbridge', 290, 0, 32, -0.28);
+  reserveLandscapeSpace(290, 32, 12, 98, -0.28);
   box(7.6, 1.1, 92, 0, 4.9, 0, 0x62828f, metal, 0, bridge);
   const helixPositions = [];
   for (let strand = 0; strand < 2; strand++) for (let i = 0; i < 120; i++) {
@@ -764,6 +817,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     const back = offset(p, -(halfWidth + 23));
     for (const d of [-8.3, 8.3]) pole(0.21, 12.7, back.x + p.dx * d, 6.3, back.z + p.dz * d, 0x71919e, stand);
     const roof = offset(p, -(halfWidth + 15.8));
+    reserveLandscapeSpace(roof.x, roof.z, 22, 20.5, yaw);
     box(20, 0.45, 19.5, roof.x, 12.65, roof.z, 0x284e62, metal, yaw, stand, 0, 0.06);
     box(0.2, 0.12, 18.7, roof.x - normal(p).x * 9.5, 12.5, roof.z - normal(p).z * 9.5, 0x92d3da, emissive, yaw, stand);
   }
@@ -773,7 +827,12 @@ export function createSingaporeScene(THREE, track, options = {}) {
   const crowdMaterial = keepMaterial(new THREE.PointsMaterial({ size: 1.05, vertexColors: true, map: glowTexture, transparent: true, alphaTest: 0.12, depthWrite: false }));
   const crowd = new THREE.Points(crowdGeometry, crowdMaterial); crowd.name = 'SG_Grandstand_Crowd'; stand.add(crowd);
 
-  // Palms and planted islands add a street-level silhouette between the city blocks.
+  // Tropical planting uses a few shared meshes, with full canopy clearance from
+  // the roads, pit lane and the real building/garage/grandstand footprints above.
+  const landscape = namedGroup('SG_Tropical_Landscape');
+  // A city-wide instance bound submits every tree even when most are behind the
+  // camera. Local cells let the renderer cull whole off-camera planting pockets.
+  landscape.userData.spatialBatchCell = 220;
   const leafGeometry = (() => {
     const positions = [], indices = [];
     for (let i = 0; i <= 8; i++) {
@@ -786,24 +845,191 @@ export function createSingaporeScene(THREE, track, options = {}) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices); geometry.computeVertexNormals(); return keepGeometry(geometry);
   })();
-  const leaves = standard('SG_Palm_Fronds', { side: THREE.DoubleSide, roughness: 0.85 });
-  for (let i = 0; i < 150; i++) {
-    const p = track.sample(i / 150), side = i % 2 ? 1 : -1, q = offset(p, side * (halfWidth + 9 + random() * 8));
-    if (inBay(q.x, q.z, 4) || worldClearance(q.x, q.z) < halfWidth + 5) continue;
-    if (q.x > 585 && q.x < 650 && q.z > -250 && q.z < 400) continue;
-    const height = 8 + random() * 4.5;
-    instance(unitCylinder, planted, q.x, height / 2, q.z, 0.24, height, 0.24, 0x6a6250);
-    for (let leaf = 0; leaf < 7; leaf++) {
-      instance(leafGeometry, leaves, q.x, height, q.z, 1, 1, 1, leaf % 2 ? 0x3b7660 : 0x315c4c, leaf * TAU / 7 + i);
+  const leaves = standard('SG_Palm_Fronds', {
+    side: THREE.DoubleSide, roughness: 0.85, emissive: 0x173d28, emissiveIntensity: 0.3
+  });
+  const foliageMaterial = standard('SG_Tropical_Leaf_Canopies', {
+    roughness: 0.88, metalness: 0, emissive: 0x23492f, emissiveIntensity: 0.34
+  });
+  const barkMaterial = standard('SG_Tropical_Bark', { roughness: 1, metalness: 0 });
+  const flowerMaterial = standard('SG_Tropical_Flowers', {
+    roughness: 0.78, metalness: 0, emissive: 0x3e2624, emissiveIntensity: 0.32
+  });
+  const canopyGeometry = keepGeometry(new THREE.IcosahedronGeometry(1, 1));
+  const canopyVertices = canopyGeometry.attributes.position;
+  for (let i = 0; i < canopyVertices.count; i++) {
+    const x = canopyVertices.getX(i), y = canopyVertices.getY(i), z = canopyVertices.getZ(i);
+    const ripple = 1 + 0.065 * Math.sin(x * 8 + y * 7 + z * 6) + 0.035 * Math.cos(y * 11 - z * 9);
+    canopyVertices.setXYZ(i, x * ripple, y * ripple, z * ripple);
+  }
+  canopyGeometry.computeVertexNormals(); canopyGeometry.computeBoundingSphere();
+  const shrubGeometry = keepGeometry(new THREE.IcosahedronGeometry(1, 0));
+  landscapeLodGeometries.set(canopyGeometry, shrubGeometry);
+  // Branch ends sit inside other branches, leaves or soil; hidden caps add no
+  // visible detail. Garden islands need only their upward-facing surface.
+  const trunkGeometry = keepGeometry(new THREE.CylinderGeometry(0.58, 1, 1, 5, 1, true));
+  const gardenDisk = keepGeometry(new THREE.CircleGeometry(1, 10));
+  gardenDisk.rotateX(-Math.PI / 2);
+  const flowerGeometry = keepGeometry(new THREE.OctahedronGeometry(1, 0));
+  const leafColors = [0x619565, 0x4f8658, 0x72a06b, 0x3c7b51, 0x699b60, 0x487d59];
+  const flowerColors = [0xf19ab1, 0xf5c68a, 0xdb8ccc, 0xf2de9e, 0xe5a17f];
+  function clearTreeSpacing(x, z, radius) {
+    return !treeLocations.some(tree => Math.hypot(x - tree.x, z - tree.z) < (tree.radius + radius) * 0.7);
+  }
+  function shrub(x, z, radius = 1.3, baseY = -0.52, colorIndex = 0) {
+    const footprint = radius * 1.12;
+    if (!clearForPlanting(x, z, footprint)) return false;
+    instance(shrubGeometry, foliageMaterial, x, baseY + radius * 0.64, z,
+      radius, radius * 0.64, radius * 0.87, leafColors[colorIndex % leafColors.length],
+      landscapeRandom() * TAU, landscape);
+    recordPlanting(x, z, footprint); stats.shrubs++; return true;
+  }
+  function branch(ax, ay, az, bx, by, bz, radius, color) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, length = Math.hypot(dx, dy, dz);
+    instance(trunkGeometry, barkMaterial, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2,
+      radius, length, radius, color, Math.atan2(dx, dz), landscape,
+      Math.atan2(Math.hypot(dx, dz), dy));
+  }
+  function tropicalTree(x, z, radius, height, form = 0) {
+    const footprint = radius * 1.13 + 0.85;
+    if (!clearForPlanting(x, z, footprint, true) || !clearTreeSpacing(x, z, footprint)) return false;
+    treeLocations.push({ x, z, radius: footprint }); recordPlanting(x, z, footprint, true);
+    const index = stats.broadleafTrees++, rotation = landscapeRandom() * TAU;
+    const leanX = Math.sin(rotation) * radius * 0.065, leanZ = Math.cos(rotation) * radius * 0.065;
+    const baseY = -0.6, splitY = height * (form === 1 ? 0.54 : 0.44);
+    const trunkRadius = 0.25 + radius * 0.045;
+    branch(x, baseY, z, x + leanX * 0.45, splitY, z + leanZ * 0.45, trunkRadius, 0x7d7359);
+    for (let root = 0; root < 3; root++) {
+      const a = rotation + root * TAU / 3;
+      branch(x + Math.cos(a) * trunkRadius * 2.8, baseY + 0.12, z + Math.sin(a) * trunkRadius * 2.8,
+        x, 0.9, z, trunkRadius * 0.58, 0x69644d);
     }
-    box(3.8, 0.7, 3.8, q.x, 0.15, q.z, 0x46605a, stone);
+    for (let arm = 0; arm < 5; arm++) {
+      const a = rotation + arm * TAU / 5;
+      const spread = radius * (form === 1 ? 0.3 : 0.44);
+      const cx = x + leanX + Math.cos(a) * spread, cz = z + leanZ + Math.sin(a) * spread;
+      const cy = height * (0.69 + (arm % 2) * 0.055);
+      branch(x + leanX * 0.45, splitY - 0.2, z + leanZ * 0.45, cx, cy - 0.4, cz,
+        trunkRadius * 0.54, arm % 2 ? 0x7d7359 : 0x6d684f);
+      instance(canopyGeometry, foliageMaterial, cx, cy, cz,
+        radius * 0.49, height * (form === 1 ? 0.19 : 0.145), radius * 0.44,
+        leafColors[(index + arm) % leafColors.length], a, landscape, 0, (arm - 2) * 0.045);
+    }
+    instance(canopyGeometry, foliageMaterial, x + leanX, height * (form === 1 ? 0.88 : 0.8), z + leanZ,
+      radius * (form === 1 ? 0.57 : 0.66), height * (form === 1 ? 0.17 : 0.13), radius * 0.59,
+      leafColors[(index + 2) % leafColors.length], rotation, landscape);
+    instance(gardenDisk, planted, x, -0.69, z, radius * 0.72, 0.2, radius * 0.59,
+      0x436b46, rotation, landscape);
+    stats.landscapedPockets++;
+    for (let plant = 0; plant < 2; plant++) {
+      const a = rotation + plant * 2.6;
+      shrub(x + Math.cos(a) * radius * 0.62, z + Math.sin(a) * radius * 0.62,
+        0.95 + landscapeRandom() * 0.55, -0.52, index + plant);
+    }
+    if (index % 9 === 0) {
+      const bx = x + Math.cos(rotation) * (radius + 1.7), bz = z + Math.sin(rotation) * (radius + 1.7);
+      if (clearForPlanting(bx, bz, 2.25)) {
+        const yaw = rotation + Math.PI / 2;
+        box(3.7, 0.16, 1.1, bx, 0.25, bz, 0x9a8a63, stone, yaw, landscape);
+        box(3.7, 0.8, 0.13, bx - Math.sin(yaw) * 0.52, 0.85, bz - Math.cos(yaw) * 0.52,
+          0x857859, stone, yaw, landscape);
+        for (const side of [-1, 1]) box(0.14, 0.85, 0.85,
+          bx + Math.cos(yaw) * side * 1.35, -0.1, bz - Math.sin(yaw) * side * 1.35,
+          0x466562, metal, yaw, landscape);
+        recordPlanting(bx, bz, 2.25); stats.parkBenches++;
+      }
+    }
+    return true;
+  }
+  function flowerBed(x, z, width, depth, yaw = 0) {
+    const radius = Math.hypot(width, depth) / 2 + 0.18;
+    if (!clearForPlanting(x, z, radius)) return false;
+    const index = stats.flowerBeds++, c = Math.cos(yaw), s = Math.sin(yaw);
+    box(width + 0.2, 1, depth + 0.2, x, -0.22, z, 0x778d79, stone, yaw, landscape);
+    box(width - 0.25, 0.12, depth - 0.25, x, 0.31, z, 0x333f30, planted, yaw, landscape);
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
+      const lx = (row - 1) * width * 0.27, lz = (col - 2) * depth * 0.165;
+      const px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+      const radius = 0.48 + landscapeRandom() * 0.16;
+      shrub(px, pz, radius, 0.37, index + row + col);
+      for (let blossom = 0; blossom < 3; blossom++) {
+        const a = blossom * TAU / 3 + index;
+        instance(flowerGeometry, flowerMaterial, px + Math.sin(a) * 0.24, 0.97 + blossom * 0.1,
+          pz + Math.cos(a) * 0.24, 0.2, 0.17, 0.2,
+          flowerColors[(index + row) % flowerColors.length], a, landscape);
+      }
+    }
+    box(width * 0.75, 0.07, 0.07, x + Math.sin(yaw) * depth * 0.51, 0.32,
+      z + Math.cos(yaw) * depth * 0.51, 0xd4bb81, emissive, yaw, landscape);
+    recordPlanting(x, z, radius); stats.landscapedPockets++; return true;
+  }
+
+  // A composed green median makes the addition visible from the first chase view.
+  // Main straight x=560; pit centre x=602. Canopies fit wholly between the lanes.
+  for (let i = 0; i < 14; i++) {
+    const p = pit.sample(0.19 + i * 0.046), q = offset(p, -17);
+    tropicalTree(q.x, q.z, 4.1 + (i % 3) * 0.35, 10.8 + (i % 3) * 1.25, i % 2);
+    if (i % 2 === 0) {
+      const bed = pit.sample(0.213 + i * 0.046), b = offset(bed, -17);
+      flowerBed(b.x, b.z, 4.2, 8.8, Math.atan2(bed.dx, bed.dz));
+    }
+  }
+
+  // Relocate palms that would otherwise pass through a building or a grandstand.
+  for (let i = 0; i < 220 && stats.palms < 150; i++) {
+    const side = i % 2 ? 1 : -1;
+    let location = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const p = track.sample(i / 220 + (attempt % 2 ? 8 : -8) / track.length);
+      const q = offset(p, side * (halfWidth + 11 + landscapeRandom() * 5 + attempt * 7));
+      if (clearForPlanting(q.x, q.z, 5.6, true) && clearTreeSpacing(q.x, q.z, 5.6)) { location = q; break; }
+    }
+    if (!location) continue;
+    const q = location, height = 8 + landscapeRandom() * 4.5;
+    instance(unitCylinder, planted, q.x, height / 2 - 0.55, q.z, 0.24, height, 0.24, 0x7e795b, 0, landscape);
+    for (let leaf = 0; leaf < 7; leaf++) instance(leafGeometry, leaves, q.x, height - 0.55, q.z,
+      1, 1, 1, leaf % 2 ? 0x669667 : 0x4e875d, leaf * TAU / 7 + i, landscape);
+    box(3.8, 0.7, 3.8, q.x, -0.4, q.z, 0x547458, stone, 0, landscape);
+    treeLocations.push({ x: q.x, z: q.z, radius: 5.6 }); recordPlanting(q.x, q.z, 5.6, true);
     stats.palms++;
   }
-  for (let i = 0; i < 60; i++) {
-    const a = i * TAU / 60;
-    const x = bay.x + Math.cos(a) * (bay.rx + 17), z = bay.z + Math.sin(a) * (bay.rz + 17);
-    if (worldClearance(x, z) > halfWidth + 6) sphere(2.5, x, 1.9, z, 0x2e5948, planted, group, 1.5, 0.7, 1);
+
+  // Small roadside rain trees alternate with larger, spreading park canopies.
+  for (let i = 0; i < 340 && stats.broadleafTrees < 220; i++) {
+    const side = i % 2 ? 1 : -1, p = track.sample(i / 340 + 7 / track.length);
+    const compact = i % 3 !== 0, radius = compact ? 3.2 + landscapeRandom() : 5.4 + landscapeRandom() * 2;
+    const footprint = radius * 1.13 + 0.85;
+    for (const extra of [2.9, 14, 28]) {
+      const q = offset(p, side * (halfWidth + footprint + extra));
+      if (tropicalTree(q.x, q.z, radius, compact ? 8.5 + landscapeRandom() * 3.2 : 13 + landscapeRandom() * 4,
+        compact ? 1 : 0)) break;
+    }
   }
+  for (let i = 0; i < 52 && stats.broadleafTrees < 250; i++) {
+    const a = i * TAU / 52, radius = 5.4 + landscapeRandom() * 2.6;
+    tropicalTree(bay.x + Math.cos(a) * (bay.rx + 28), bay.z + Math.sin(a) * (bay.rz + 28),
+      radius, 13 + landscapeRandom() * 4.4, i % 3 === 0 ? 1 : 0);
+  }
+  for (let i = 0; i < 85; i++) {
+    const p = track.sample(i / 85 + 13 / track.length), side = i % 2 ? 1 : -1;
+    const q = offset(p, side * (halfWidth + 8.2));
+    flowerBed(q.x, q.z, 2.7, 7.1, Math.atan2(p.dx, p.dz));
+  }
+  for (let i = 0; i < 72; i++) {
+    const a = i * TAU / 72, x = bay.x + Math.cos(a) * (bay.rx + 17), z = bay.z + Math.sin(a) * (bay.rz + 17);
+    shrub(x, z, 1.8 + landscapeRandom() * 0.75, -0.52, i);
+    if (i % 6 === 0) flowerBed(x, z, 4, 8, Math.atan2(-Math.sin(a) * bay.rx, Math.cos(a) * bay.rz));
+  }
+  // Audit the accepted footprints once; no placement query runs in the frame loop.
+  for (const plantedArea of plantingFootprints) {
+    const { x, z, radius, tall } = plantedArea;
+    if (!clearForPlanting(x, z, radius, tall)) stats.greeneryClearanceViolations++;
+    stats.minGreeneryRoadMargin = Math.min(stats.minGreeneryRoadMargin, worldClearance(x, z) - halfWidth - radius);
+    stats.minGreeneryPitMargin = Math.min(stats.minGreeneryPitMargin, pitClearance(x, z) - (pit.halfWidth || 5.5) - radius);
+  }
+  stats.minGreeneryRoadMargin = Math.round(stats.minGreeneryRoadMargin * 100) / 100;
+  stats.minGreeneryPitMargin = Math.round(stats.minGreeneryPitMargin * 100) / 100;
+  landscape.userData.plantingFootprints = plantingFootprints;
   if (signVertices.length) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(signVertices, 3));
@@ -1010,6 +1236,25 @@ export function createSingaporeScene(THREE, track, options = {}) {
     stats.quality = quality; stats.rainDrops = rainStrength > 0.01 ? settings.rain : 0;
     stats.crowd = Math.min(settings.crowd, crowdPositions.length / 3);
   }
+  function updateLandscapeLod(x, z) {
+    if (landscapeLodQuality === quality && Math.abs(x - landscapeLodX) + Math.abs(z - landscapeLodZ) < 18) return;
+    landscapeLodX = x; landscapeLodZ = z; landscapeLodQuality = quality;
+    const nearDistance = quality === 'low' ? 95 : quality === 'high' ? 230 : 150;
+    for (const batch of landscapeLodBatches) {
+      // Include the cell radius so a tree close to the car always keeps its full
+      // silhouette even when its cell centre is farther down the street.
+      const distance = Math.hypot(x - batch.x, z - batch.z) - batch.radius;
+      const next = distance < nearDistance ? batch.near : batch.far;
+      if (next === batch.mesh.geometry) continue;
+      if (sceneTrianglesReady) {
+        const previous = batch.mesh.geometry;
+        const before = (previous.index?.count ?? previous.attributes.position.count) / 3;
+        const after = (next.index?.count ?? next.attributes.position.count) / 3;
+        stats.sceneryTriangles += (after - before) * batch.mesh.count;
+      }
+      batch.mesh.geometry = next;
+    }
+  }
   function setWeather(mode) {
     weather = ['clear', 'rain', 'storm'].includes(mode) ? mode : 'rain';
     wetness = weather === 'clear' ? 0 : weather === 'storm' ? 1 : 0.72;
@@ -1037,6 +1282,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     const px = Number.isFinite(player.x) ? player.x : start.x;
     const py = Number.isFinite(player.y) ? player.y : start.y;
     const pz = Number.isFinite(player.z) ? player.z : start.z;
+    updateLandscapeLod(px, pz);
     const yaw = Number.isFinite(player.yaw) ? player.yaw : Math.atan2(start.dx, start.dz);
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     rainUniforms.uOrigin.value.set(px, py, pz);
@@ -1099,6 +1345,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     }
   });
   stats.sceneryTriangles = Math.round(stats.sceneryTriangles);
+  sceneTrianglesReady = true;
   group.userData.sceneStats = stats;
   group.userData.originalModel = true;
   return { group, environment, update, setQuality, setWeather, setStartLights, stats, dispose };

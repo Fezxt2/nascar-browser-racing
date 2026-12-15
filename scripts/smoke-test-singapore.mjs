@@ -143,6 +143,10 @@ function geometry(s) {
   assert.ok(sg.sceneStats.buildings >= 12, 'The city needs a skyline');
   assert.ok(sg.sceneStats.shophouses >= 4, 'The city needs street-level shophouses');
   assert.ok(sg.sceneStats.lamps >= 12, 'The circuit needs lighting fixtures');
+  assert.ok(sg.sceneStats.broadleafTrees >= 20, 'The circuit needs broadleaf trees');
+  assert.ok(sg.sceneStats.shrubs >= 20, 'The circuit needs planted shrubs');
+  assert.ok(sg.sceneStats.flowerBeds >= 4, 'The circuit needs flower beds');
+  assert.equal(sg.sceneStats.greeneryClearanceViolations, 0, 'Planting must leave the road and pit lane clear');
   assert.ok(sg.sceneStats.landmarkCount >= 3, 'Singapore landmarks must be present');
   assert.ok(sg.sceneStats.rainDrops > 0, 'Rain geometry must be present in rainy weather');
 }
@@ -203,6 +207,8 @@ try {
   } finally { await page.keyboard.up('w'); }
   const afterDriving = await state();
   geometry(afterDriving);
+  assert.ok(afterDriving.singapore.triangles <= 250000,
+    'Chase render exceeds the 250k triangle driving budget: ' + afterDriving.singapore.triangles);
   assert.ok(Math.hypot(...afterDriving.worldPosition.map((v, i) => v - beforeDriving.worldPosition[i])) > 1,
     'Throttle must move the car through the 3D city');
   check('Player throttle and steering', { speed: afterDriving.speed, lane: afterDriving.lane, position: afterDriving.worldPosition });
@@ -220,6 +226,44 @@ try {
   });
   await page.evaluate(() => window.__NBR_SINGAPORE_TEST__({ action: 'camera', view: 'chase' }));
   await frames();
+
+  // Start on the real approach at 30 m/s. Only keyboard input drives the corner;
+  // the setup hook does not steer, follow the route, or advance the simulation.
+  const turnSetup = await page.evaluate(() => window.__NBR_SINGAPORE_TEST__({ action: 'placeBeforeTurn' }));
+  const turnStart = turnSetup.cars[0];
+  finite([turnStart.yaw, turnStart.collisionCount], 'First-turn setup diagnostics');
+  await page.keyboard.down('w');
+  try {
+    await page.waitForFunction(() => {
+      const s = window.__NBR_TEST__();
+      return s.routeProgress * s.singapore.trackLength >= 470;
+    }, null, { timeout: 90000 });
+    await page.keyboard.down('a');
+    try {
+      await page.waitForFunction(startYaw => {
+        const yaw = window.__NBR_TEST__().singapore.cars[0].yaw;
+        return Math.atan2(Math.sin(yaw - startYaw), Math.cos(yaw - startYaw)) > 1.055;
+      }, turnStart.yaw, { timeout: 90000 });
+    } finally { await page.keyboard.up('a'); }
+    await page.waitForFunction(() => {
+      const s = window.__NBR_TEST__();
+      return s.routeProgress * s.singapore.trackLength >= 570;
+    }, null, { timeout: 90000 });
+  } finally { await page.keyboard.up('w'); }
+  const afterTurn = await state(), turnCar = afterTurn.singapore.cars[0];
+  const headingChange = Math.atan2(Math.sin(turnCar.yaw - turnStart.yaw), Math.cos(turnCar.yaw - turnStart.yaw));
+  geometry(afterTurn);
+  assert.equal(turnCar.collisionCount, turnStart.collisionCount, 'Keyboard steering must clear the first corner without contact');
+  assert.ok(Math.abs(turnCar.lane) < 7, 'The car must exit the first corner within the road');
+  assert.ok(headingChange > 0.8 && headingChange < 1.35, 'The player must steer through the first corner and straighten');
+  assert.ok(turnCar.speed > 20, 'The first corner must remain playable at a normal racing pace');
+  check('Keyboard first corner', {
+    simulationSeconds: afterTurn.singapore.simTime - turnSetup.simTime,
+    headingChange, lane: turnCar.lane, speed: turnCar.speed,
+    collisionCount: turnCar.collisionCount,
+    routeMetres: turnCar.routeProgress * afterTurn.singapore.trackLength
+  });
+  await screenshot('turn-greenery');
 
   // Setup only chooses the starting pose and service needs. The keyboard request,
   // entry limiter, service duration, and merge below use ordinary gameplay logic.
@@ -240,6 +284,8 @@ try {
       null, { timeout: 180000 });
   } finally { await page.keyboard.up('w'); }
   const entry = await state();
+  assert.ok(entry.singapore.triangles <= 250000,
+    'Pit entry render exceeds the 250k triangle driving budget: ' + entry.singapore.triangles);
   finite(entry.worldPosition, 'Finite pit entry');
   assert.equal(entry.singapore.cars[0].pitMode, true, 'Entry must engage the pit controller');
   assert.ok(entry.speed <= 30, 'Pit entry must enforce a safe speed limiter');
