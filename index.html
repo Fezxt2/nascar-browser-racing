@@ -18,7 +18,7 @@
 <script type="module">
 import * as THREE from 'three';
 import {SeattleRoute,trafficCap,stepSeattleAI} from './seattle-route.mjs';
-import {driveStep,projectProgress} from './seattle-driving.mjs';
+import {driveStep,projectProgress,rejectMotion} from './seattle-driving.mjs';
 // Red Bull Ring route assets are loaded only when that map is selected.
 // Keeping these values lazy prevents a missing JSON file from breaking Daytona.
 let rbrRouteData=null,rbrCurve=null,rbrTrackLength=0,rbrPitCurve=null,rbrPitLength=0;
@@ -477,7 +477,7 @@ function tickSeattle(dt,throttle,brake,steer){
   const contact=seattleContact(d);let blocked=false;
   for(const side of [-1,0,1]){const x=side*1.9;for(const z of [-3.6,3.6]){const ax=prev.x+Math.cos(prev.yaw)*x+Math.sin(prev.yaw)*z,az=prev.z-Math.sin(prev.yaw)*x+Math.cos(prev.yaw)*z,bx=d.x+Math.cos(d.yaw)*x+Math.sin(d.yaw)*z,bz=d.z-Math.sin(d.yaw)*x+Math.cos(d.yaw)*z;if(seattleWall(ax,prev.y,az,bx,bz))blocked=true}}
   if(!contact||blocked){
-   Object.assign(d,prev);d.vx*=.55;d.vz*=.55;d.speed=Math.hypot(d.vx,d.vz);
+   rejectMotion(d,prev);
    if(player.wallCooldown<=0){if(!diff.noDamage)player.damage=Math.min(100,player.damage+2);player.wallCooldown=.5;seattleCollisionCount++}
   }else{d.y=contact.y;d.pitch=contact.pitch;d.roll=contact.roll}
  }

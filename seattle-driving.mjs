@@ -41,3 +41,10 @@ export function projectProgress(route,x,y,z,previous){
  }
  return {progress:delta,lane,distance:Math.sqrt(best)};
 }
+
+// Restore the last valid pose, not the driver's input/gear state.
+export function rejectMotion(s,previous){
+ for(const key of ['x','y','z','yaw','pitch','roll'])s[key]=previous[key];
+ s.vx=0;s.vz=0;s.speed=0;
+ return s;
+}
