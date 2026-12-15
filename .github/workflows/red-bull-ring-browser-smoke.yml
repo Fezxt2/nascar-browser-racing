@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   red-bull-ring:
-    name: Load model and verify driving controls
+    name: Load maps and verify driving controls
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,6 +50,9 @@ jobs:
           done
           cat /tmp/nbr-pages-server.log
           exit 1
+
+      - name: Test Seattle automatic loading and retry
+        run: node scripts/smoke-test-seattle.mjs
 
       - name: Test Red Bull Ring model loading and driving
         run: node scripts/smoke-test-red-bull-ring.mjs

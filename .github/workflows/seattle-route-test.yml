@@ -15,5 +15,9 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/test-seattle-route.mjs
+      - run: node scripts/test-seattle-assets.mjs
+      - run: node scripts/test-seattle-route.mjs
+        env:
+          SEATTLE_ROUTE_JSON: assets/seattle-route-with-bounds.json
       - run: node scripts/test-seattle-contact.mjs
       - run: node scripts/test-seattle-performance.mjs
