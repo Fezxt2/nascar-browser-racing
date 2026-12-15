@@ -438,6 +438,14 @@ async function initializeRbrRoute(){
 redBullGroup.visible=false;
 function rbrRaceProgress(c){return c.routeProgress}
 function advanceRbrLap(c,oldP,newP){if(Math.floor(newP)>Math.floor(oldP)){c.lap++;if(c===player){if(c.lap>=1){c.last=clock-c.lapStart;c.best=Math.min(c.best,c.last)}c.lapStart=clock;if(c.lap>=cfg.laps){finishRace();return true}}}return false}
+// Stable driver traits: reaction headway and braking differ without random frame-to-frame changes.
+function aiDriverProfile(i){
+ return {headway:[.65,.85,1.05,.75][i%4],braking:[24,28,22,26][i%4],preferredLane:[-5.5,0,5.5][i%3]};
+}
+function aiFollowingCap(gap,leadSpeed,profile){
+ const room=Math.max(0,gap-10),v=Math.max(0,leadSpeed),b=profile.braking,h=profile.headway;
+ return Math.max(0,Math.sqrt((b*h)**2+v*v+2*b*room)-b*h);
+}
 function updateRedBullAI(dt){
  if(selectedRaceMode==='qualifying')return;
  const cars=[player,...rivals];
@@ -451,8 +459,8 @@ function updateRedBullAI(dt){
    if(other===r||(other===player&&player.pitMode)||other.pitMode)continue;
    let gap=(other.routeProgress-r.routeProgress)*rbrTrackLength;
    gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
-   if(gap>0&&gap<18&&Math.abs(other.lane-r.lane)<4.4){
-    followSpeed=Math.min(followSpeed,Math.max(0,other.speed-(gap<8?5:2)));
+   if(gap>0&&gap<110&&Math.abs(other.lane-r.lane)<4.4){
+    followSpeed=Math.min(followSpeed,aiFollowingCap(gap,other.speed,aiDriverProfile(i)));
    }
   }
   if(r.think<=0){
@@ -674,7 +682,7 @@ function updateRivalsAndCollisions(dt){
   x.pitCooldown=Math.max(0,x.pitCooldown-dt);
   if(x.think<=0){
    x.think=selectedDifficulty==='hard'?.06+Math.random()*.06:.12+Math.random()*.12;
-   let target=(i%3-1)*5.5,nearestAhead=null,nearestGap=Infinity;
+   let target=aiDriverProfile(i).preferredLane,nearestAhead=null,nearestGap=Infinity;
    for(const y of cars){
     if(y===x||y.pitPhase||(y===player&&player.pitMode))continue;
     const d=((y.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -694,7 +702,14 @@ function updateRivalsAndCollisions(dt){
   x.damage=Math.max(0,x.damage-dt*.035);
   const aiScale=difficultySettings[selectedDifficulty].aiMax;
   const damageAdjustedBase=x.baseSpeed*Math.max(.55,1-x.damage/170);
-  const aiDraft=draftBoost(x,cars);const cautionCap=cautionTimer>0?42:Infinity;const targetSpeed=Math.min(cautionCap,(selectedDifficulty==='hard'?Math.min(cfg.max,player.pitMode?damageAdjustedBase:Math.max(damageAdjustedBase,Math.min(player.speed+8,x.baseSpeed+8))):x.baseSpeed*aiScale*Math.max(.55,1-x.damage/170))+aiDraft);
+  const aiDraft=draftBoost(x,cars);let trafficCap=Infinity;
+  for(const y of cars){
+   if(y===x||y.pitPhase||(y===player&&player.pitMode))continue;
+   const d=((y.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
+   const gap=d*Math.hypot((cfg.a-17+x.lane)*Math.sin(x.ang+d*.5),(cfg.b-17+x.lane)*Math.cos(x.ang+d*.5));
+   if(gap>0&&gap<110&&Math.abs(y.lane-x.lane)<5.5)trafficCap=Math.min(trafficCap,aiFollowingCap(gap,y.speed,aiDriverProfile(i)));
+  }
+  const cautionCap=cautionTimer>0?42:Infinity;const targetSpeed=Math.min(trafficCap,cautionCap,(selectedDifficulty==='hard'?Math.min(cfg.max,player.pitMode?damageAdjustedBase:Math.max(damageAdjustedBase,Math.min(player.speed+8,x.baseSpeed+8))):x.baseSpeed*aiScale*Math.max(.55,1-x.damage/170))+aiDraft);
   x.speed=THREE.MathUtils.clamp(x.speed+Math.min(30*dt,(targetSpeed-x.speed)*Math.min(1,dt*1.5)),0,targetSpeed);
   const aa=cfg.a-17+x.lane,bb=cfg.b-17+x.lane,rr=Math.hypot(aa*Math.sin(x.ang),bb*Math.cos(x.ang));
   x.ang+=(x.speed/rr)*dt;
