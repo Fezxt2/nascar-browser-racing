@@ -6,6 +6,7 @@
  * Cars use world-space X/Z steering. Bots and the assisted, one-way pit lane use
  * the same sampled road. serviceRemaining counts down automatically in repair.
  * input.cap is the already-adjusted gear speed limit, in metres per second.
+ * Easy mode adds gradual corner-speed assistance; heading remains manual.
  */
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrap = (value, size = 1) => ((value % size) + size) % size;
@@ -15,9 +16,9 @@ const finite = (value, fallback) => Number.isFinite(value) ? value : fallback;
 const HALF_WIDTH = 2.25, HALF_LENGTH = 4.05, WALL_MARGIN = .35;
 const AI_LANES = [-6, 0, 6], SAFE_LENGTH = 12.5, SAFE_WIDTH = 5.25;
 const DIFFICULTY = {
-  easy: { speed: 59, damage: false },
-  medium: { speed: 73, damage: true },
-  hard: { speed: 84, damage: true }
+  easy: { speed: 59, damage: false, grip: 58, wetGripLoss: .28, alignment: 28 },
+  medium: { speed: 73, damage: true, grip: 46, wetGripLoss: .32, alignment: 24 },
+  hard: { speed: 84, damage: true, grip: 38, wetGripLoss: .36, alignment: 20 }
 };
 
 export function createSingaporeRace(track, initialOptions = {}) {
@@ -221,12 +222,14 @@ export function createSingaporeRace(track, initialOptions = {}) {
 
   function stepPlayer(car, dt, input) {
     const previous = car.routeProgress, wet = options.wetness;
+    const handling = DIFFICULTY[options.difficulty];
     const throttle = input.throttle === true, brake = input.brake === true || input.brake > 0;
     const steer = clamp(finite(input.steer, 0), -1, 1);
     const defaultCap = 88 * (options.difficulty === 'easy' ? .68 : 1) * Math.max(.35, 1 - car.damage / 140) * (.65 + .35 * car.tireWear / 100) * (car.fuel > 0 ? 1 : .25);
     const cap = Math.min(input.caution ? 28 : Infinity, Math.max(0, finite(input.cap, defaultCap)));
     const reverseCap = Math.min(cap, 9.7), acceleration = Math.max(0, finite(input.accel, 30)) * (1 - wet * .09);
     const forward = Math.sin(car.yaw) * car.vx + Math.cos(car.yaw) * car.vz;
+    const grip = handling.grip * (1 - handling.wetGripLoss * wet) * (.8 + .2 * car.tireWear / 100);
     let next = forward;
     if (brake) {
       if (forward > .05) { next = Math.max(0, forward - 38 * (1 - .4 * wet) * dt); car.reverseHold = 0; }
@@ -239,13 +242,30 @@ export function createSingaporeRace(track, initialOptions = {}) {
       if (throttle) next = forward < 0 ? Math.min(0, forward + 30 * dt) : Math.min(cap, forward + acceleration * dt);
       else next = Math.sign(forward) * Math.max(0, Math.abs(forward) - (2.8 + wet * .45) * dt);
     }
-    car.steer += (steer * .56 / (1 + Math.abs(forward) / 42) - car.steer) * Math.min(1, 8 * dt);
-    const grip = 16 * (1 - .4 * wet) * (.75 + .25 * car.tireWear / 100);
-    const yawLimit = grip / Math.max(5, Math.abs(next));
+    if (options.difficulty === 'easy' && next > 0) {
+      // Beginner assistance changes speed only. The player's heading and lane
+      // remain entirely manual, including driving straight past a turn-in.
+      const assistBraking = 12 * (1 - .25 * wet);
+      let cornerLimit = cap;
+      for (let ahead = 0; ahead <= 180; ahead += 9) {
+        const bend = Math.abs(track.curvature(previous + ahead / track.length));
+        const cornerSpeedSquared = grip * .72 / Math.max(.0001, bend);
+        cornerLimit = Math.min(cornerLimit, Math.sqrt(cornerSpeedSquared + 2 * assistBraking * ahead));
+      }
+      // Keep this separate from the gear cap below so entering the assistance
+      // zone produces gradual braking, never an instant velocity clamp.
+      next = Math.min(next, Math.max(cornerLimit, forward - assistBraking * dt));
+    }
+    const steeringLock = .8 / (1 + Math.abs(forward) / 75);
+    const steeringTarget = steer * steeringLock;
+    const response = steer === 0 || steer * car.steer < 0 ? 28 : 18;
+    car.steer += (steeringTarget - car.steer) * (1 - Math.exp(-response * dt));
+    const yawLimit = Math.min(1.75, grip / Math.max(5, Math.abs(next)));
     const yawRate = clamp(Math.tan(car.steer) * next / 5.2, -yawLimit, yawLimit);
     car.yaw += yawRate * dt;
     const lateral = Math.cos(car.yaw) * car.vx - Math.sin(car.yaw) * car.vz;
-    const slip = lateral * Math.exp(-8 * (1 - wet * .5) / (1 + Math.abs(next) / 50) * dt);
+    const alignment = handling.alignment * (1 - wet * .25) / (1 + Math.abs(next) / 100);
+    const slip = lateral * Math.exp(-alignment * dt);
     car.vx = Math.sin(car.yaw) * next + Math.cos(car.yaw) * slip;
     car.vz = Math.cos(car.yaw) * next - Math.sin(car.yaw) * slip;
     const norm = Math.hypot(car.vx, car.vz), speedLimit = next < 0 ? reverseCap : cap;

@@ -182,6 +182,113 @@ check('Wet conditions lengthen braking and reduce available corner grip', () => 
   return {dryStopMetres: +dry.toFixed(2), wetStopMetres: +wet.toFixed(2), dryTurnRadians: +dryTurn.toFixed(3), wetTurnRadians: +wetTurn.toFixed(3)};
 });
 
+check('First bend is negotiable with throttle and one keyboard steering hold', () => {
+  const race = createSingaporeRace(track, {carCount: 1, difficulty: 'easy', wetness: .72});
+  // Actual course distances: the first curved segment spans about 449–561 m.
+  race.placeCar(0, 420 / track.length);
+  const car = race.cars[0], heading = car.yaw;
+  Object.assign(car, {speed: 30, vx: Math.sin(heading) * 30, vz: Math.cos(heading) * 30});
+  let holding = false, released = false, maximumLane = 0;
+  const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
+  for (let i = 0; i < 400 && car.routeProgress * track.length < 570; i++) {
+    if (!holding && !released && car.routeProgress * track.length >= 470) holding = true;
+    if (holding && angle(car.yaw - heading) > 1.055) { holding = false; released = true; }
+    race.step(.02, {throttle: true, steer: holding ? 1 : 0, cap: 62.56, accel: 25.8});
+    maximumLane = Math.max(maximumLane, Math.abs(car.lane));
+  }
+  assert.ok(released && car.routeProgress * track.length >= 570, 'manual input clears the first bend');
+  assert.equal(car.collisionCount, 0, 'first corner has no wall contacts');
+  assert.ok(maximumLane < 7, 'room remains to correct the line');
+  assert.ok(Math.abs(angle(car.yaw - track.sample(car.routeProgress).yaw)) < .15, 'steering release leaves the car aimed along the exit');
+  return {seconds: +race.time.toFixed(2), maximumLaneMetres: +maximumLane.toFixed(2), contacts: car.collisionCount};
+});
+
+check('Digital steering clears the first switchbacks and tight bend in rain', () => {
+  const results = [];
+  for (const wetness of [.72, 1]) {
+    const race = createSingaporeRace(track, {carCount: 1, difficulty: 'easy', wetness});
+    race.placeCar(0, 420 / track.length);
+    const car = race.cars[0];
+    Object.assign(car, {speed: 45, vx: 0, vz: -45});
+    let nextDecision = 0, steer = 0, maximumLane = 0, minimumSpeed = Infinity;
+    const directions = new Set();
+    // A test driver chooses ordinary A / release / D input every 120 ms.
+    // Production handling receives no target heading or centerline correction.
+    for (let i = 0; i < 750 && car.routeProgress * track.length < 790; i++) {
+      if (race.time >= nextDecision) {
+        nextDecision = race.time + .12;
+        const target = track.sample(car.routeProgress + Math.max(10, car.speed * .35) / track.length);
+        const difference = Math.atan2(target.x - car.x, target.z - car.z) - car.yaw;
+        const headingError = Math.atan2(Math.sin(difference), Math.cos(difference));
+        steer = Math.abs(headingError) < .035 ? 0 : Math.sign(headingError);
+        directions.add(steer);
+      }
+      race.step(.02, {throttle: true, steer, cap: 62.56, accel: 25.8});
+      finiteCar(car);
+      maximumLane = Math.max(maximumLane, Math.abs(car.lane));
+      minimumSpeed = Math.min(minimumSpeed, car.speed);
+    }
+    assert.ok(car.routeProgress * track.length >= 790, 'clears turns 1–3, including the 22 m radius corner');
+    assert.equal(car.collisionCount, 0, 'ordinary steering avoids the walls');
+    assert.ok(maximumLane < 4, 'digital steering stays comfortably within the road');
+    assert.deepEqual([...directions].sort(), [-1, 0, 1], 'course requires turning both ways and releasing');
+    assert.ok(minimumSpeed > 20 && minimumSpeed < 35, 'assistance keeps the tight corner driveable without stopping');
+    results.push({wetness, seconds: +race.time.toFixed(2), maximumLaneMetres: +maximumLane.toFixed(2), minimumSpeed: +minimumSpeed.toFixed(2)});
+  }
+  return results;
+});
+
+check('Steering release, counter-steer and low-speed lock respond promptly', () => {
+  const race = createSingaporeRace(track, {carCount: 1, difficulty: 'easy', wetness: .72});
+  race.placeCar(0, .025);
+  const car = race.cars[0];
+  Object.assign(car, {speed: 20, vx: 0, vz: -20});
+  for (let i = 0; i < 8; i++) race.step(.02, {throttle: true, steer: 1, cap: 20});
+  const heldHeading = car.yaw;
+  for (let i = 0; i < 10; i++) race.step(.02, {throttle: true, steer: 0, cap: 20});
+  const releasedHeading = car.yaw;
+  assert.ok(Math.abs(car.steer) < .004, 'wheel returns promptly after key release');
+  assert.ok(releasedHeading - heldHeading < .09, 'release does not cause a long extra turn');
+  assert.ok(Math.abs(Math.cos(car.yaw) * car.vx - Math.sin(car.yaw) * car.vz) < .2, 'tires align motion with the chosen heading');
+  for (let i = 0; i < 8; i++) race.step(.02, {throttle: true, steer: -1, cap: 20});
+  assert.ok(car.steer < -.5 && car.yaw < releasedHeading - .2, 'counter-steer changes direction without a sluggish delay');
+  race.placeCar(0, .025);
+  const recoveryHeading = car.yaw;
+  Object.assign(car, {speed: 4, vx: 0, vz: -4});
+  for (let i = 0; i < 30; i++) race.step(.02, {throttle: true, steer: 1, cap: 4});
+  assert.ok(car.yaw - recoveryHeading > .35, 'low-speed lock helps recover after a stop or impact');
+  return {releaseTurnRadians: +(releasedHeading - heldHeading).toFixed(3), lowSpeedTurnRadians: +(car.yaw - recoveryHeading).toFixed(3)};
+});
+
+check('Easy corner assistance is gradual and preserves manual heading', () => {
+  const results = [];
+  for (const difficulty of ['easy', 'medium', 'hard']) {
+    const race = createSingaporeRace(track, {carCount: 1, difficulty, wetness: .72});
+    race.placeCar(0, 660 / track.length);
+    const car = race.cars[0], pose = track.sample(car.routeProgress);
+    Object.assign(car, {speed: 60, vx: pose.dx * 60, vz: pose.dz * 60});
+    race.step(.02, {throttle: true, steer: 0, cap: 62.56, accel: 30});
+    close(car.yaw, pose.yaw, 1e-12, 'speed assistance never turns the car');
+    assert.ok(car.speed > 59.7, 'approaching a tight corner never clamps speed instantly');
+    if (difficulty === 'easy') assert.ok(car.speed < 60, 'easy mode eases excessive approach speed');
+    else assert.ok(car.speed > 60, 'medium and hard leave braking to the player');
+    // A straight with a deliberate heading offset must keep that heading.
+    race.placeCar(0, .025);
+    const manualHeading = Math.PI + .08;
+    Object.assign(car, {yaw: manualHeading, speed: 20, vx: Math.sin(manualHeading) * 20, vz: Math.cos(manualHeading) * 20});
+    for (let i = 0; i < 20; i++) race.step(.02, {throttle: true, steer: 0, cap: 20});
+    close(car.yaw, manualHeading, 1e-12, 'no involuntary alignment to the route tangent');
+    assert.ok(car.lane < -.5, 'unsteered car follows its chosen world-space heading');
+    race.placeCar(0, .025);
+    Object.assign(car, {speed: 40, vx: 0, vz: -40});
+    const startHeading = car.yaw;
+    for (let i = 0; i < 20; i++) race.step(.02, {throttle: true, steer: 1, cap: 40});
+    results.push({difficulty, turnRadians: car.yaw - startHeading});
+  }
+  assert.ok(results[0].turnRadians > results[1].turnRadians && results[1].turnRadians > results[2].turnRadians, 'higher difficulty retains more demanding grip');
+  return results.map(({difficulty, turnRadians}) => ({difficulty, turnRadians: +turnRadians.toFixed(3)}));
+});
+
 check('Wall impact stays finite and sustained brake recovers in reverse', () => {
   const race = createSingaporeRace(track, {carCount: 1, difficulty: 'hard'});
   race.placeCar(0, .04, 8.7);

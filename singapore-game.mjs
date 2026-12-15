@@ -24,7 +24,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    this.promise=(async()=>{
     try{
      const [{createSingaporeTrack},{createSingaporeRace},{createSingaporeScene}]=await Promise.all([
-      import('./singapore-track.mjs'),import('./singapore-race.mjs'),import('./singapore-scene.mjs')
+      import('./singapore-track.mjs?v=green-steering-1'),import('./singapore-race.mjs?v=green-steering-1'),import('./singapore-scene.mjs?v=green-steering-1')
      ]);
      this.track=createSingaporeTrack();
      this.race=createSingaporeRace(this.track,{difficulty:'easy',wetness:this.wetness,carCount:8});
@@ -165,10 +165,16 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
     serviceTime:c?.serviceRemaining??c?.pitTimer??0,trackLength:this.track?.length??0,simTime:this.simTime,
     drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,sceneStats:this.visual?.stats??{},
     fuel:c?.fuel??100,tireWear:c?.tireWear??100,damage:c?.damage??0,
-    cars:this.race?.cars.map(car=>({x:car.x,y:car.y,z:car.z,yaw:car.yaw,speed:car.speed,routeProgress:car.routeProgress,lane:car.lane,lap:car.lap,pitMode:!!car.pitMode,pitPhase:car.pitPhase,pitRequested:car.pitRequested,fuel:car.fuel,tireWear:car.tireWear,damage:car.damage}))??[]};
+    cars:this.race?.cars.map(car=>({x:car.x,y:car.y,z:car.z,yaw:car.yaw,speed:car.speed,steer:car.steer,collisionCount:car.collisionCount,routeProgress:car.routeProgress,lane:car.lane,lap:car.lap,pitMode:!!car.pitMode,pitPhase:car.pitPhase,pitRequested:car.pitRequested,fuel:car.fuel,tireWear:car.tireWear,damage:car.damage}))??[]};
   },
   testControl(control){
-   if(control?.action==='placeBeforePit'&&this.race){
+   if(control?.action==='placeBeforeTurn'&&this.race){
+    // Scenario setup only. Subsequent cornering uses ordinary keyboard input.
+    const progress=420/this.track.length,pose=this.track.sample(progress,0);
+    this.race.placeCar(0,progress,0);const car=this.race.cars[0];
+    Object.assign(car,{fuel:100,tireWear:100,damage:0,pitRequested:false,speed:30,vx:pose.dx*30,vz:pose.dz*30});
+    this.sync();this.position(player);this.drawMinimap();
+   }else if(control?.action==='placeBeforePit'&&this.race){
     const progress=this.track.pit.entry-20/this.track.length;
     this.race.placeCar(0,progress,0);const car=this.race.cars[0];
     Object.assign(car,{fuel:35,tireWear:40,damage:35,pitRequested:false});this.sync();this.position(player);

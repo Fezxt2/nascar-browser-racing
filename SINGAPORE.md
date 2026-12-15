@@ -12,6 +12,16 @@ This is a purpose-built game environment, not a surveyed or licensed replica of 
 - Quick Race runs five laps with seven opponents. Qualifying uses one car and one timed lap.
 - Select rain, heavy rain or clear night before starting. Wet conditions change traction and braking as well as the visuals.
 
+### Easier keyboard handling
+
+Steering responds quickly when a key is pressed, released or reversed. More low-speed steering lock helps with recovery after a stop, and stronger tire grip keeps the car moving along the heading the player chooses.
+
+**Easy** gently reduces excessive approach speed before corners while the player controls steering. **Medium** and **Hard** leave corner-speed management to the player and use progressively lower grip. Wet roads still require more braking distance and have less grip than dry roads.
+
+### A greener city
+
+Tropical broadleaf trees, palms, shrubs and flower beds line the streets and waterfront, including planted areas beside the starting straight. Canopy and planting clearances preserve the drivable road, pit lane, buildings and trackside structures.
+
 ## Graphics
 
 **Auto** starts with balanced detail and adapts render resolution when frames become slow. **Low**, **Balanced** and **High** provide explicit choices. Rain density and decorative detail may change with quality; the drivable road, barriers, pit route and race simulation stay consistent.
@@ -25,11 +35,11 @@ The scene uses batched and instanced meshes, generated window/asphalt textures, 
 - `singapore-scene.mjs`: visible road, city, waterfront, lighting, landmarks and weather.
 - `singapore-game.mjs`: adapter to the existing menu, HUD, car meshes, sound, minimap and graphics controls.
 
-The `?test=1` URL exposes diagnostics and explicit pit-position/camera setup controls for browser tests. Normal game URLs do not expose these test controls. The setup positions a car before pit entry; it does not skip the normal pit simulation.
+The `?test=1` URL exposes diagnostics and explicit corner-position, pit-position and camera setup controls for browser tests. Normal game URLs do not expose these test controls. Setups choose initial poses; keyboard driving and pit service then use the ordinary race simulation.
 
 ## Verification
 
-Run `node scripts/test-singapore-race.mjs` for deterministic simulation checks. Run a local HTTP server and then `node scripts/smoke-test-singapore.mjs` with Playwright/Chromium installed for the full browser test. The browser workflow checks existing Seattle and Red Bull Ring behavior too, and records Singapore screenshots and diagnostics as CI artifacts.
+Run `node scripts/test-singapore-race.mjs` for deterministic simulation checks, including real circuit corners, steering release, counter-steering, weather, traffic and pit service. Run a local HTTP server and then `node scripts/smoke-test-singapore.mjs` with Playwright/Chromium installed for the full browser test. The browser workflow checks existing Seattle and Red Bull Ring behavior too, and records Singapore screenshots and diagnostics, including a keyboard-driven first corner and the new greenery, as CI artifacts.
 
 ## Visual references
 
