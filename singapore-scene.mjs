@@ -29,6 +29,8 @@ export function createSingaporeScene(THREE, track, options = {}) {
   const landscapeRandom = randomSequence(914205);
   const materials = new Set(), textures = new Set(), geometries = new Set();
   const pools = new Map(), detailGroups = [];
+  const landscapeLodGeometries = new Map(), landscapeLodBatches = [];
+  let landscapeLodX = Infinity, landscapeLodZ = Infinity, landscapeLodQuality = '', sceneTrianglesReady = false;
   const landscapeObstacles = [], plantingFootprints = [], treeLocations = [];
   const mutableColor = new THREE.Color();
   const dummy = new THREE.Object3D();
@@ -372,19 +374,21 @@ export function createSingaporeScene(THREE, track, options = {}) {
         ancestor = ancestor.parent;
       }
       const parent = dynamic ? source.parent : group;
-      const key = parent.uuid + '/' + source.geometry.uuid + '/' + source.material.uuid;
-      let destination = merged.get(key);
-      if (!destination) {
-        destination = { geometry: source.geometry, material: source.material, parent, entries: [], sources: new Set() };
-        merged.set(key, destination);
-      }
-      destination.sources.add(source.parent.name);
       for (const item of source.entries) {
         dummy.position.set(item.x, item.y, item.z);
         dummy.rotation.set(item.pitch, item.yaw, item.roll, 'YXZ');
         dummy.scale.set(item.sx, item.sy, item.sz); dummy.updateMatrix();
         const matrix = dummy.matrix.clone();
         if (!dynamic) matrix.premultiply(source.parent.matrixWorld).premultiply(worldToGroup);
+        const cellSize = source.parent.userData.spatialBatchCell || 0;
+        const cell = cellSize ? Math.floor(matrix.elements[12] / cellSize) + '_' + Math.floor(matrix.elements[14] / cellSize) : '';
+        const key = parent.uuid + '/' + source.geometry.uuid + '/' + source.material.uuid + '/' + cell;
+        let destination = merged.get(key);
+        if (!destination) {
+          destination = { geometry: source.geometry, material: source.material, parent, entries: [], sources: new Set(), cell };
+          merged.set(key, destination);
+        }
+        destination.sources.add(source.parent.name);
         destination.entries.push({ ...item, matrix });
       }
     }
@@ -400,7 +404,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
         geometry.setAttribute('aWindowScale', new THREE.InstancedBufferAttribute(repeats, 2));
       }
       const batched = new THREE.InstancedMesh(geometry, pool.material, pool.entries.length);
-      batched.name = pool.parent.name + '_' + pool.material.name + '_Batch';
+      batched.name = pool.parent.name + '_' + pool.material.name + '_Batch' + (pool.cell ? '_' + pool.cell : '');
       batched.userData.sourceGroups = [...pool.sources];
       for (let i = 0; i < pool.entries.length; i++) {
         const item = pool.entries[i];
@@ -410,6 +414,12 @@ export function createSingaporeScene(THREE, track, options = {}) {
       batched.instanceMatrix.needsUpdate = true;
       if (batched.instanceColor) batched.instanceColor.needsUpdate = true;
       batched.computeBoundingSphere();
+      const distantGeometry = landscapeLodGeometries.get(geometry);
+      if (distantGeometry) landscapeLodBatches.push({
+        mesh: batched, near: geometry, far: distantGeometry,
+        x: batched.boundingSphere.center.x, z: batched.boundingSphere.center.z,
+        radius: batched.boundingSphere.radius
+      });
       pool.parent.add(batched);
     }
     pools.clear();
@@ -820,6 +830,9 @@ export function createSingaporeScene(THREE, track, options = {}) {
   // Tropical planting uses a few shared meshes, with full canopy clearance from
   // the roads, pit lane and the real building/garage/grandstand footprints above.
   const landscape = namedGroup('SG_Tropical_Landscape');
+  // A city-wide instance bound submits every tree even when most are behind the
+  // camera. Local cells let the renderer cull whole off-camera planting pockets.
+  landscape.userData.spatialBatchCell = 220;
   const leafGeometry = (() => {
     const positions = [], indices = [];
     for (let i = 0; i <= 8; i++) {
@@ -851,8 +864,12 @@ export function createSingaporeScene(THREE, track, options = {}) {
   }
   canopyGeometry.computeVertexNormals(); canopyGeometry.computeBoundingSphere();
   const shrubGeometry = keepGeometry(new THREE.IcosahedronGeometry(1, 0));
-  const trunkGeometry = keepGeometry(new THREE.CylinderGeometry(0.58, 1, 1, 7));
-  const gardenDisk = keepGeometry(new THREE.CylinderGeometry(1, 1, 1, 12));
+  landscapeLodGeometries.set(canopyGeometry, shrubGeometry);
+  // Branch ends sit inside other branches, leaves or soil; hidden caps add no
+  // visible detail. Garden islands need only their upward-facing surface.
+  const trunkGeometry = keepGeometry(new THREE.CylinderGeometry(0.58, 1, 1, 5, 1, true));
+  const gardenDisk = keepGeometry(new THREE.CircleGeometry(1, 10));
+  gardenDisk.rotateX(-Math.PI / 2);
   const flowerGeometry = keepGeometry(new THREE.OctahedronGeometry(1, 0));
   const leafColors = [0x619565, 0x4f8658, 0x72a06b, 0x3c7b51, 0x699b60, 0x487d59];
   const flowerColors = [0xf19ab1, 0xf5c68a, 0xdb8ccc, 0xf2de9e, 0xe5a17f];
@@ -1219,6 +1236,25 @@ export function createSingaporeScene(THREE, track, options = {}) {
     stats.quality = quality; stats.rainDrops = rainStrength > 0.01 ? settings.rain : 0;
     stats.crowd = Math.min(settings.crowd, crowdPositions.length / 3);
   }
+  function updateLandscapeLod(x, z) {
+    if (landscapeLodQuality === quality && Math.abs(x - landscapeLodX) + Math.abs(z - landscapeLodZ) < 18) return;
+    landscapeLodX = x; landscapeLodZ = z; landscapeLodQuality = quality;
+    const nearDistance = quality === 'low' ? 95 : quality === 'high' ? 230 : 150;
+    for (const batch of landscapeLodBatches) {
+      // Include the cell radius so a tree close to the car always keeps its full
+      // silhouette even when its cell centre is farther down the street.
+      const distance = Math.hypot(x - batch.x, z - batch.z) - batch.radius;
+      const next = distance < nearDistance ? batch.near : batch.far;
+      if (next === batch.mesh.geometry) continue;
+      if (sceneTrianglesReady) {
+        const previous = batch.mesh.geometry;
+        const before = (previous.index?.count ?? previous.attributes.position.count) / 3;
+        const after = (next.index?.count ?? next.attributes.position.count) / 3;
+        stats.sceneryTriangles += (after - before) * batch.mesh.count;
+      }
+      batch.mesh.geometry = next;
+    }
+  }
   function setWeather(mode) {
     weather = ['clear', 'rain', 'storm'].includes(mode) ? mode : 'rain';
     wetness = weather === 'clear' ? 0 : weather === 'storm' ? 1 : 0.72;
@@ -1246,6 +1282,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     const px = Number.isFinite(player.x) ? player.x : start.x;
     const py = Number.isFinite(player.y) ? player.y : start.y;
     const pz = Number.isFinite(player.z) ? player.z : start.z;
+    updateLandscapeLod(px, pz);
     const yaw = Number.isFinite(player.yaw) ? player.yaw : Math.atan2(start.dx, start.dz);
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     rainUniforms.uOrigin.value.set(px, py, pz);
@@ -1308,6 +1345,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     }
   });
   stats.sceneryTriangles = Math.round(stats.sceneryTriangles);
+  sceneTrianglesReady = true;
   group.userData.sceneStats = stats;
   group.userData.originalModel = true;
   return { group, environment, update, setQuality, setWeather, setStartLights, stats, dispose };

@@ -207,6 +207,8 @@ try {
   } finally { await page.keyboard.up('w'); }
   const afterDriving = await state();
   geometry(afterDriving);
+  assert.ok(afterDriving.singapore.triangles <= 250000,
+    'Chase render exceeds the 250k triangle driving budget: ' + afterDriving.singapore.triangles);
   assert.ok(Math.hypot(...afterDriving.worldPosition.map((v, i) => v - beforeDriving.worldPosition[i])) > 1,
     'Throttle must move the car through the 3D city');
   check('Player throttle and steering', { speed: afterDriving.speed, lane: afterDriving.lane, position: afterDriving.worldPosition });
@@ -282,6 +284,8 @@ try {
       null, { timeout: 180000 });
   } finally { await page.keyboard.up('w'); }
   const entry = await state();
+  assert.ok(entry.singapore.triangles <= 250000,
+    'Pit entry render exceeds the 250k triangle driving budget: ' + entry.singapore.triangles);
   finite(entry.worldPosition, 'Finite pit entry');
   assert.equal(entry.singapore.cars[0].pitMode, true, 'Entry must engage the pit controller');
   assert.ok(entry.speed <= 30, 'Pit entry must enforce a safe speed limiter');

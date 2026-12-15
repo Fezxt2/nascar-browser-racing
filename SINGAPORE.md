@@ -26,7 +26,7 @@ Tropical broadleaf trees, palms, shrubs and flower beds line the streets and wat
 
 **Auto** starts with balanced detail and adapts render resolution when frames become slow. **Low**, **Balanced** and **High** provide explicit choices. Rain density and decorative detail may change with quality; the drivable road, barriers, pit route and race simulation stay consistent.
 
-The scene uses batched and instanced meshes, generated window/asphalt textures, inexpensive water and rain animation, and limited dynamic lighting. It does not require a large downloaded city model. Actual frame rate depends on the device, browser and chosen quality; no fixed frame rate is assumed.
+The scene uses batched and instanced meshes, generated window/asphalt textures, inexpensive water and rain animation, and limited dynamic lighting. Planting is split into spatial batches so off-camera trees can be culled; distant canopies use simpler geometry while nearby trees retain their full silhouettes. It does not require a large downloaded city model. Actual frame rate depends on the device, browser and chosen quality; no fixed frame rate is assumed.
 
 ## Source organization
 
@@ -39,7 +39,7 @@ The `?test=1` URL exposes diagnostics and explicit corner-position, pit-position
 
 ## Verification
 
-Run `node scripts/test-singapore-race.mjs` for deterministic simulation checks, including real circuit corners, steering release, counter-steering, weather, traffic and pit service. Run a local HTTP server and then `node scripts/smoke-test-singapore.mjs` with Playwright/Chromium installed for the full browser test. The browser workflow checks existing Seattle and Red Bull Ring behavior too, and records Singapore screenshots and diagnostics, including a keyboard-driven first corner and the new greenery, as CI artifacts.
+Run `node scripts/test-singapore-race.mjs` for deterministic simulation checks, including real circuit corners, steering release, counter-steering, weather, traffic and pit service. Run a local HTTP server and then `node scripts/smoke-test-singapore.mjs` with Playwright/Chromium installed for the full browser test. The browser workflow checks existing Seattle and Red Bull Ring behavior too, and records Singapore screenshots and diagnostics, including a keyboard-driven first corner and the new greenery, as CI artifacts. Chase and pit-entry render checks enforce a 250,000-triangle budget, alongside the broader 700,000-triangle and 700-call scene limits.
 
 ## Visual references
 
