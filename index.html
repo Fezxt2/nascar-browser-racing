@@ -67,7 +67,7 @@ function updateRPMHUD(dt=0){
  if(limiterActive&&limiterPulseCooldown<=0){effect(125,.075,'square',.035);limiterPulseCooldown=.16}
 }
 
-const difficultySettings={easy:{playerMax:.68,aiMax:.72,noDamage:true},medium:{playerMax:1,aiMax:1,noDamage:false},hard:{playerMax:1,aiMax:1,noDamage:false}};
+const difficultySettings={easy:{playerMax:1,aiMax:.72,noDamage:true},medium:{playerMax:1,aiMax:1,noDamage:false},hard:{playerMax:1,aiMax:1,noDamage:false}};
 let cautionTimer=0,cautionCooldown=0,championshipPoints=Number(localStorage.getItem("nbr-championship-points")||0);
 function updateVehicleWear(dt,throttle,brake,steer){if(!go||player.pitMode)return;player.fuel=Math.max(0,player.fuel-dt*(throttle?.105:.025)*(1+player.speed/110));player.tireWear=Math.max(0,player.tireWear-dt*(.018+Math.abs(steer)*.095+(brake?.025:0))*(player.speed>65?1.25:1));}
 function draftBoost(car,others,trackLength=null){let best=0;for(const other of others){if(other===car||other.pitMode||other.pitPhase)continue;let gap;if(trackLength){gap=(other.routeProgress-car.routeProgress)*trackLength;gap=((gap+trackLength/2)%trackLength+trackLength)%trackLength-trackLength/2}else{const d=norm(other.ang-car.ang),signed=d>Math.PI?d-Math.PI*2:d,mid=car.ang+signed*.5,radius=Math.hypot((cfg.a-17+car.lane)*Math.sin(mid),(cfg.b-17+car.lane)*Math.cos(mid));gap=signed*radius}if(gap>4&&gap<24&&Math.abs(other.lane-car.lane)<4.5)best=Math.max(best,Math.min(7,2+(1-(gap-4)/20)*5))}return best}
@@ -438,6 +438,14 @@ async function initializeRbrRoute(){
 redBullGroup.visible=false;
 function rbrRaceProgress(c){return c.routeProgress}
 function advanceRbrLap(c,oldP,newP){if(Math.floor(newP)>Math.floor(oldP)){c.lap++;if(c===player){if(c.lap>=1){c.last=clock-c.lapStart;c.best=Math.min(c.best,c.last)}c.lapStart=clock;if(c.lap>=cfg.laps){finishRace();return true}}}return false}
+// Stable driver traits: reaction headway and braking differ without random frame-to-frame changes.
+function aiDriverProfile(i){
+ return {headway:[.65,.85,1.05,.75][i%4],braking:[24,28,22,26][i%4],preferredLane:[-5.5,0,5.5][i%3]};
+}
+function aiFollowingCap(gap,leadSpeed,profile){
+ const room=Math.max(0,gap-10),v=Math.max(0,leadSpeed),b=profile.braking,h=profile.headway;
+ return Math.max(0,Math.sqrt((b*h)**2+v*v+2*b*room)-b*h);
+}
 function updateRedBullAI(dt){
  if(selectedRaceMode==='qualifying')return;
  const cars=[player,...rivals];
@@ -451,8 +459,8 @@ function updateRedBullAI(dt){
    if(other===r||(other===player&&player.pitMode)||other.pitMode)continue;
    let gap=(other.routeProgress-r.routeProgress)*rbrTrackLength;
    gap=((gap+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;
-   if(gap>0&&gap<18&&Math.abs(other.lane-r.lane)<4.4){
-    followSpeed=Math.min(followSpeed,Math.max(0,other.speed-(gap<8?5:2)));
+   if(gap>0&&gap<110&&Math.abs(other.lane-r.lane)<4.4){
+    followSpeed=Math.min(followSpeed,aiFollowingCap(gap,other.speed,aiDriverProfile(i)));
    }
   }
   if(r.think<=0){
@@ -674,7 +682,7 @@ function updateRivalsAndCollisions(dt){
   x.pitCooldown=Math.max(0,x.pitCooldown-dt);
   if(x.think<=0){
    x.think=selectedDifficulty==='hard'?.06+Math.random()*.06:.12+Math.random()*.12;
-   let target=(i%3-1)*5.5,nearestAhead=null,nearestGap=Infinity;
+   let target=aiDriverProfile(i).preferredLane,nearestAhead=null,nearestGap=Infinity;
    for(const y of cars){
     if(y===x||y.pitPhase||(y===player&&player.pitMode))continue;
     const d=((y.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -694,7 +702,14 @@ function updateRivalsAndCollisions(dt){
   x.damage=Math.max(0,x.damage-dt*.035);
   const aiScale=difficultySettings[selectedDifficulty].aiMax;
   const damageAdjustedBase=x.baseSpeed*Math.max(.55,1-x.damage/170);
-  const aiDraft=draftBoost(x,cars);const cautionCap=cautionTimer>0?42:Infinity;const targetSpeed=Math.min(cautionCap,(selectedDifficulty==='hard'?Math.min(cfg.max,player.pitMode?damageAdjustedBase:Math.max(damageAdjustedBase,Math.min(player.speed+8,x.baseSpeed+8))):x.baseSpeed*aiScale*Math.max(.55,1-x.damage/170))+aiDraft);
+  const aiDraft=draftBoost(x,cars);let trafficCap=Infinity;
+  for(const y of cars){
+   if(y===x||y.pitPhase||(y===player&&player.pitMode))continue;
+   const d=((y.ang-x.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
+   const gap=d*Math.hypot((cfg.a-17+x.lane)*Math.sin(x.ang+d*.5),(cfg.b-17+x.lane)*Math.cos(x.ang+d*.5));
+   if(gap>0&&gap<110&&Math.abs(y.lane-x.lane)<5.5)trafficCap=Math.min(trafficCap,aiFollowingCap(gap,y.speed,aiDriverProfile(i)));
+  }
+  const cautionCap=cautionTimer>0?42:Infinity;const targetSpeed=Math.min(trafficCap,cautionCap,(selectedDifficulty==='hard'?Math.min(cfg.max,player.pitMode?damageAdjustedBase:Math.max(damageAdjustedBase,Math.min(player.speed+8,x.baseSpeed+8))):x.baseSpeed*aiScale*Math.max(.55,1-x.damage/170))+aiDraft);
   x.speed=THREE.MathUtils.clamp(x.speed+Math.min(30*dt,(targetSpeed-x.speed)*Math.min(1,dt*1.5)),0,targetSpeed);
   const aa=cfg.a-17+x.lane,bb=cfg.b-17+x.lane,rr=Math.hypot(aa*Math.sin(x.ang),bb*Math.cos(x.ang));
   x.ang+=(x.speed/rr)*dt;
@@ -721,7 +736,7 @@ function updateRivalsAndCollisions(dt){
 
 const cameraForward=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraLook=new THREE.Vector3(),cameraOffset=new THREE.Vector3(),lookOffset=new THREE.Vector3();
 function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;if(!paused){if(!go&&raceStarted){const elapsed=Math.max(0,(now-countdownStartedAt)/1000),nextCount=Math.max(0,3-Math.floor(elapsed));if(nextCount!==cd){cd=nextCount;$('count').textContent=cd>0?String(cd):'GO!';setStartLights(cd>0?3-cd:'green');if(cd===0){go=true;goDisplayUntil=now+800;clock=0;player.lapStart=0;$('msg').textContent=''}}}else if(go){if(goDisplayUntil>0&&now>=goDisplayUntil){goDisplayUntil=0;$('count').classList.add('hide');setStartLights(0)}clock+=dt;tick(dt)}if(selectedMap==='redbull'&&rbrCurve&&rbrPitCurve){const u=player.pitMode?THREE.MathUtils.clamp(player.pitProgress,0,1):((player.routeProgress%1)+1)%1;cameraForward.copy(player.pitMode?rbrPitCurve.getTangentAt(u):rbrTrackTangent(u))}
- else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));let camDistance=16,camHeight=8.5,lookAhead=18,lookHeight=2.4,targetFov=74; if(selectedCamera==='close'){camDistance=16;camHeight=8.5;lookAhead=18;lookHeight=2.4;targetFov=74;cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,lookHeight,0));}else if(selectedCamera==='bumper'){cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,5.35).add(cameraOffset.set(0,1.28,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,42).add(lookOffset.set(0,1.35,0));targetFov=82;}else{const speedBlend=THREE.MathUtils.clamp(player.speed/92,0,1);camDistance=THREE.MathUtils.lerp(16,20,speedBlend);camHeight=THREE.MathUtils.lerp(8.5,10,speedBlend);lookAhead=THREE.MathUtils.lerp(18,23,speedBlend);targetFov=THREE.MathUtils.lerp(72,78,speedBlend);cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,2.4,0));}if(selectedCamera==='bumper')camera.position.copy(cameraTarget);else camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.lerp(camera.fov,targetFov,1-Math.pow(.02,dt));camera.updateProjectionMatrix();camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
+ else if(player.pitMode)cameraForward.set(0,0,player.pitPhase==='out'?-1:1);else cameraForward.set(-Math.sin(player.ang),0,Math.cos(player.ang));let camDistance=16,camHeight=8.5,lookAhead=18,lookHeight=2.4,targetFov=74; if(selectedCamera==='close'){camDistance=16;camHeight=8.5;lookAhead=18;lookHeight=2.4;targetFov=74;cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,lookHeight,0));}else if(selectedCamera==='bumper'){cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,2.15).add(cameraOffset.set(0,1.98,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,42).add(lookOffset.set(0,1.25,0));targetFov=82;}else{const speedBlend=THREE.MathUtils.clamp(player.speed/92,0,1);camDistance=THREE.MathUtils.lerp(16,20,speedBlend);camHeight=THREE.MathUtils.lerp(8.5,10,speedBlend);lookAhead=THREE.MathUtils.lerp(18,23,speedBlend);targetFov=THREE.MathUtils.lerp(72,78,speedBlend);cameraTarget.copy(player.mesh.position).addScaledVector(cameraForward,-camDistance).add(cameraOffset.set(0,camHeight,0));cameraLook.copy(player.mesh.position).addScaledVector(cameraForward,lookAhead).add(lookOffset.set(0,2.4,0));}if(selectedCamera==='bumper')camera.position.copy(cameraTarget);else camera.position.lerp(cameraTarget,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.lerp(camera.fov,targetFov,1-Math.pow(.02,dt));camera.updateProjectionMatrix();camera.lookAt(cameraLook)}sun.position.copy(player.mesh.position).add(shadowLightOffset);sun.target.position.copy(player.mesh.position);
 if(engineOsc&&audioCtx){const rpm=getEngineRPM(),active=raceStarted&&!paused&&!raceOver&&!player.pitMode;const throttle=keys.w||keys.arrowup;engineOsc.frequency.setTargetAtTime(34+rpm/52,audioCtx.currentTime,.045);engineFilter.frequency.setTargetAtTime(180+rpm*.095,audioCtx.currentTime,.06);engineGain.gain.setTargetAtTime(active?(throttle ? 0.052 : 0.024)+player.speed/6500:0.0001,audioCtx.currentTime,.08)}updateRPMHUD(dt);renderer.render(scene,camera)}
 if(new URLSearchParams(location.search).get('test')==='1'){
  window.__NBR_TEST__=()=>({raceStarted,go,modelState:redBullModelState,speed:player.speed,lane:player.lane,routeProgress:player.routeProgress,lap:player.lap,rbrCollisionCount,gear:currentGear,gearbox:selectedGearbox,rpm:getEngineRPM(),shiftWarning:shiftWarningActive,revLimiter:limiterActive,difficulty:selectedDifficulty,map:selectedMap,rivals:rivals.map(r=>({speed:r.speed,routeProgress:r.routeProgress,lane:r.lane}))});
