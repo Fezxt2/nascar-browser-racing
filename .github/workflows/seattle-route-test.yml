@@ -16,3 +16,4 @@ jobs:
           node-version: 22
       - run: node scripts/test-seattle-route.mjs
       - run: node scripts/test-seattle-contact.mjs
+      - run: node scripts/test-seattle-performance.mjs
