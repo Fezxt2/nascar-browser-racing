@@ -467,7 +467,7 @@ async function loadRedBullModel(){
    redBullModelRoot.scale.setScalar(scale);
    redBullModelRoot.position.set(-origin[0]*scale,-origin[1]*scale,-origin[2]*scale);
    gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false}});
-   redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);fitRbrRoad(gltf.scene);
+   redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);await fitRbrRoad(gltf.scene);
    redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
    setMapLoadHint('redbull','โหลดโมเดล 3D ต้นฉบับสำเร็จ · Red Bull Ring พร้อมเล่น');
    return true;
@@ -488,14 +488,14 @@ function rbrTrackTangent(u){
  const before=rbrCurve.getPointAt((w-delta+1)%1),after=rbrCurve.getPointAt((w+delta)%1);
  return after.sub(before).setY(0).normalize();
 }
-const RBR_FIT_N=720;let rbrFit=null;
-function fitRbrRoad(root){
+const RBR_FIT_N=180;let rbrFit=null;
+async function fitRbrRoad(root){
  const road=root.getObjectByName(rbrRouteData.source_mesh);if(!road)return;
  const meshes=[];road.traverse(o=>{if(o.isMesh)meshes.push(o)});if(!meshes.length)return;
- const ray=new THREE.Raycaster(),origin=new THREE.Vector3(),down=new THREE.Vector3(0,-1,0),hits=[];
+ const ray=new THREE.Raycaster(),origin=new THREE.Vector3(),down=new THREE.Vector3(0,-1,0),hits=[];try{const bvh=await import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js');for(const mesh of meshes){if(!mesh.geometry.boundsTree)bvh.computeBoundsTree.call(mesh.geometry,{indirect:true});mesh.raycast=bvh.acceleratedRaycast}ray.firstHitOnly=true}catch(error){console.warn('Road fitting acceleration unavailable; using original route',error);return}
  function height(p){origin.copy(p);origin.y+=3;ray.set(origin,down);ray.far=6;hits.length=0;ray.intersectObjects(meshes,false,hits);return hits.length?hits[0].point.y:null}
- const fit=[];
- for(let i=0;i<RBR_FIT_N;i++){const u=i/RBR_FIT_N,p=rbrCurve.getPointAt(u),t=rbrTrackTangent(u),side=new THREE.Vector3(-t.z,0,t.x);let best=null;
+ const fit=[];let sliceStart=performance.now();
+ for(let i=0;i<RBR_FIT_N;i++){if(performance.now()-sliceStart>8){await new Promise(resolve=>setTimeout(resolve,0));sliceStart=performance.now()}const u=i/RBR_FIT_N,p=rbrCurve.getPointAt(u),t=rbrTrackTangent(u),side=new THREE.Vector3(-t.z,0,t.x);let best=null;
  for(let j=0;j<=16;j++){const off=j===0?0:Math.ceil(j/2)*.5*(j%2?1:-1),q=p.clone().addScaledVector(side,off),y=height(q);if(y!==null){best={off,y};break}}
  if(!best){fit.push({off:0,y:p.y,lo:0,hi:0});continue}
  let lo=best.off,hi=best.off;for(const sign of [-1,1])for(let j=1;j<=18;j++){const off=best.off+sign*j*.5,q=p.clone().addScaledVector(side,off);if(height(q)===null)break;if(sign<0)lo=off;else hi=off}
