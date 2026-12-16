@@ -103,8 +103,9 @@ const GEAR_SPEED_RATIOS=[0,.23,.42,.61,.80,1];
 const GEAR_POWER=[0,1.42,1.18,1,.86,.74];
 const IDLE_RPM=900,SHIFT_WARNING_RPM=7400,SHIFT_UP_RPM=7700,REDLINE_RPM=8100;
 let limiterPulseCooldown=0,shiftWarningActive=false,limiterActive=false;
+function getSeattleGearLimit(gear=currentGear){return Math.min(350/3.6,getGearSpeedLimit(gear)*playerSpeedFactor()*(1-dayWet*.12),cautionTimer>0?42:Infinity)}
 function getEngineRPM(throttle=!!(keys.w||keys.arrowup)){
- const limit=Math.max(1,getGearSpeedLimit());
+ const limit=Math.max(1,selectedMap==='seattle'?getSeattleGearLimit():getGearSpeedLimit());
  const load=THREE.MathUtils.clamp(player.speed/limit,0,1);
  return Math.round(IDLE_RPM+load*(REDLINE_RPM-IDLE_RPM)+(throttle&&load<.98?180:0));
 }
@@ -139,7 +140,7 @@ function getBaseSpeedLimit(){if(selectedMap==='singapore')return 92*difficultySe
 function getGearSpeedLimit(gear=currentGear){return getBaseSpeedLimit()*GEAR_SPEED_RATIOS[THREE.MathUtils.clamp(gear,1,5)]}
 function updateGearHUD(){const el=$('gearReadout');if(el)el.textContent=(selectedMap==='singapore'&&player.singaporeCar?.reverse)||(selectedMap==='seattle'&&seattleDrive?.reverse)?'R':(selectedGearbox==='auto'?'A':'M')+currentGear;const down=$('gearDown'),up=$('gearUp');if(down&&up){const show=selectedGearbox==='manual';down.classList.toggle('hide',!show);up.classList.toggle('hide',!show)}}
 function shiftGear(direction){if(selectedGearbox!=='manual'||!raceStarted||!go||paused||player.pitMode)return false;const next=THREE.MathUtils.clamp(currentGear+direction,1,5);if(next===currentGear)return false;if(direction<0&&player.speed>getBaseSpeedLimit()*GEAR_SPEED_RATIOS[next]*1.12)return false;currentGear=next;updateGearHUD();effect(direction>0?520:260,.07,'triangle',.025);return true}
-function updateAutomaticGear(){if(selectedGearbox!=='auto'||player.pitMode)return;while(currentGear<5&&(getEngineRPM()>=SHIFT_UP_RPM||player.speed>=getGearSpeedLimit(currentGear)*.97))currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
+function updateAutomaticGear(){if(selectedGearbox!=='auto'||player.pitMode)return;if(selectedMap==='seattle'){if(seattleDrive?.reverse){currentGear=1;updateGearHUD();return}if(currentGear<5&&player.speed>=getSeattleGearLimit(currentGear)*.94&&getSeattleGearLimit(currentGear+1)>getSeattleGearLimit(currentGear)*1.02)currentGear++;else if(currentGear>1&&player.speed<getSeattleGearLimit(currentGear-1)*.65)currentGear--;updateGearHUD();return}while(currentGear<5&&(getEngineRPM()>=SHIFT_UP_RPM||player.speed>=getGearSpeedLimit(currentGear)*.97))currentGear++;while(currentGear>1&&player.speed<getGearSpeedLimit(currentGear-1)*.52)currentGear--;updateGearHUD()}
 function applyMap(){
  const sg=selectedMap==='singapore',night=selectedMap==='night'||sg,seattle=selectedMap==='seattle',rbr=selectedMap==='redbull'||seattle||sg;
  document.body.classList.toggle('singapore-active',sg);dayRain.visible=false;$('dayWeatherHUD').classList.toggle('hide',rbr&&!seattle);
@@ -617,12 +618,12 @@ function tickSeattle(dt,throttle,brake,steer){
  const route=seattleRoute,diff=difficultySettings[selectedDifficulty];if(!route)return;updateDayWeather(dt);
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);updateAutomaticGear();
  const cars=selectedRaceMode==='qualifying'?[player]:[player,...rivals],old=player.routeProgress;
- const target=Math.min(350/3.6,getGearSpeedLimit()*playerSpeedFactor(),cautionTimer>0?42:Infinity);
+ const target=getSeattleGearLimit();
  if(!seattleDrive)return;
  const d=seattleDrive,steps=Math.max(1,Math.ceil(dt/.012)),h=dt/steps;
  for(let i=0;i<steps;i++){
   const prev={...d};
-  driveStep(d,h,{steer,throttle:!!throttle,accel:throttle?30*GEAR_POWER[currentGear]:-5,brake:brake?1:0,cap:target*(1-dayWet*.12),wet:dayWet});
+  driveStep(d,h,{steer,throttle:!!throttle,accel:throttle?30*GEAR_POWER[currentGear]:-5,brake:brake?1:0,cap:target,wet:dayWet});
   // A stationary, previously supported car needs no repeated mesh sweep.
   if(prev.supports>=3&&Math.hypot(d.x-prev.x,d.z-prev.z)<1e-8&&Math.abs(d.yaw-prev.yaw)<1e-8)continue;
   const collisionStart=performance.now();const resolved=resolveMotion(d,prev,seattleProbe,h);seattlePerf.collisionMs+=performance.now()-collisionStart;
