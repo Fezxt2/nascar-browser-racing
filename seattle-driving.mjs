@@ -20,7 +20,7 @@ export function driveStep(s,dt,input){
  }
  const speed=Math.abs(forward);
  s.yaw+=Math.tan(s.steer)*next/5.2*dt;
- const grip=(braking?.9:2.7)/(1+speed/45);
+ const grip=(braking?.9:2.7)*(1-clamp(input.wet||0,0,1)*.32)/(1+speed/45);
  const slip=lateral*Math.exp(-grip*dt)-Math.tan(s.steer)*next*dt*2.4;
  s.vx=Math.sin(s.yaw)*next+Math.cos(s.yaw)*slip;
  s.vz=Math.cos(s.yaw)*next-Math.sin(s.yaw)*slip;
