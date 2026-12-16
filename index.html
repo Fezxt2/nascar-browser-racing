@@ -388,10 +388,19 @@ for(let i=0;i<5;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.72,16,1
 gantry.position.set(0,0,startZ-7);daytonaCourseGroup.add(gantry);
 function setStartLights(stage){const redCount=stage==='green'?5:([0,1,3,5][stage]??0);startLamps.forEach((lamp,i)=>lamp.material.color.setHex(stage==='green'?0x19ff58:i<redCount?0xff1717:0x350000));singapore?.visual?.setStartLights?.(stage)}setStartLights(0);
 // Pit lane and a physical access road connecting it to the oval.
-const pitEntry=new THREE.Mesh(new THREE.PlaneGeometry(13,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitEntry.rotation.x=-Math.PI/2;pitEntry.position.set(0,0.09,-166.5);daytonaCourseGroup.add(pitEntry);
-for(let z=-172;z<=-160;z+=3){const edge=new THREE.Mesh(new THREE.BoxGeometry(12,.06,.22),new THREE.MeshBasicMaterial({color:0xf0d36b}));edge.position.set(0,.17,z);daytonaCourseGroup.add(edge)}
-const pitRoad=new THREE.Mesh(new THREE.PlaneGeometry(160,13),new THREE.MeshStandardMaterial({color:0x30363d,roughness:1}));pitRoad.rotation.x=-Math.PI/2;pitRoad.position.set(0,0.08,-158);daytonaCourseGroup.add(pitRoad);
-for(let x=-72;x<=72;x+=12){let mark=new THREE.Mesh(new THREE.BoxGeometry(.35,.08,10),new THREE.MeshBasicMaterial({color:0xe9e9e9}));mark.position.set(x,.16,-158);daytonaCourseGroup.add(mark)}
+// One-way Daytona pit lane: entry before start, exit after start.
+const dayPitAngleIn= Math.PI*1.5-.32, dayPitAngleOut=Math.PI*1.5+.32;
+const dayPitCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3((cfg.a-25)*Math.cos(dayPitAngleIn),.12,(cfg.b-25)*Math.sin(dayPitAngleIn)),
+ new THREE.Vector3(-78,.12,-158),new THREE.Vector3(-40,.12,-158),
+ new THREE.Vector3(40,.12,-158),new THREE.Vector3(78,.12,-158),
+ new THREE.Vector3((cfg.a-25)*Math.cos(dayPitAngleOut),.12,(cfg.b-25)*Math.sin(dayPitAngleOut))]);
+const dayPitLength=dayPitCurve.getLength();
+function dayPitPosition(c){const u=THREE.MathUtils.clamp(c.pitProgress,0,1),p=dayPitCurve.getPointAt(u),t=dayPitCurve.getTangentAt(u);c.mesh.position.copy(p);c.mesh.rotation.set(0,Math.atan2(t.x,t.z),0)}
+addTrackRibbon(daytonaCourseGroup,dayPitCurve,12,100,new THREE.MeshStandardMaterial({color:0x30363d,roughness:.95,side:THREE.DoubleSide}));
+for(const side of [-1,1]){const pts=[];for(let i=0;i<=100;i++){const p=dayPitCurve.getPointAt(i/100),t=dayPitCurve.getTangentAt(i/100);pts.push(new THREE.Vector3(p.x+t.z*side*5.7,.23,p.z-t.x*side*5.7))}daytonaCourseGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf0d36b})))}
+function dayPitCross(prev,next){return Math.floor((next-dayPitAngleIn)/(2*Math.PI))>Math.floor((prev-dayPitAngleIn)/(2*Math.PI))}
+function dayPitExit(c){const turn=Math.floor((c.ang-dayPitAngleIn)/(2*Math.PI));c.ang=dayPitAngleOut+turn*2*Math.PI;c.prev=c.ang;c.lane=-8;c.pitPhase=null;c.pitMode=false;c.speed=24;pos(c)}
 
 const redBullGroup=new THREE.Group();redBullGroup.name='Red_Bull_Ring_2025';scene.add(redBullGroup);
 const redBullModelRoot=new THREE.Group();redBullGroup.add(redBullModelRoot);
@@ -763,37 +772,14 @@ function tick(dt){
  if(selectedMap==='seattle'){tickSeattle(dt,throttle,brake,steer);return}
  if(selectedMap==='redbull'){tickRedBullRing(dt,throttle,brake,steer);return}
  if(player.pitMode){
-  // Pit lane is an assisted, one-way route with an automatic 28-unit/s limiter.
-  if(player.pitPhase==='in'){
-   player.speed=THREE.MathUtils.clamp(player.speed+(28-player.speed)*Math.min(1,dt*2.8),0,28);
-   player.mesh.position.x=THREE.MathUtils.lerp(player.mesh.position.x,0,Math.min(1,dt*3));
-   player.mesh.position.z+=player.speed*dt;
-   player.mesh.rotation.y=0;
-   if(player.mesh.position.z>=-159){
-    player.mesh.position.z=-159;player.speed=0;player.pitPhase='repair';
-    $('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR';
-   }
+  if(player.pitPhase==='in'||player.pitPhase==='out'){
+   player.speed=THREE.MathUtils.lerp(player.speed,24,Math.min(1,dt*3));
+   player.pitProgress=Math.min(player.pitPhase==='in'?.5:1,player.pitProgress+player.speed*dt/dayPitLength);
+   dayPitPosition(player);
+   if(player.pitPhase==='in'&&player.pitProgress>=.5){player.pitPhase='repair';player.speed=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO SERVICE'}
+   else if(player.pitPhase==='out'&&player.pitProgress>=1){dayPitExit(player);$('pitStatus').textContent='BACK ON TRACK · INSIDE LINE'}
   }else if(player.pitPhase==='repair'){
-   player.speed=0;
-   if(brake){
-    player.repair+=dt;
-    $('pitStatus').textContent='PIT SERVICE '+Math.min(100,Math.floor(player.repair/6*100))+'%';
-    if(player.repair>=6){
-     player.damage=0;player.fuel=100;player.tireWear=100;player.repair=0;player.pitPhase='out';
-     $('pitStatus').textContent='REPAIRED · AUTO EXIT';
-    }
-   }else $('pitStatus').textContent='HOLD BRAKE TO REPAIR';
-  }else if(player.pitPhase==='out'){
-   player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.5),0,24);
-   player.mesh.position.x=THREE.MathUtils.lerp(player.mesh.position.x,0,Math.min(1,dt*3));
-   player.mesh.position.z-=player.speed*dt;
-   player.mesh.rotation.y=Math.PI;
-   if(player.mesh.position.z<=-188){
-    player.pitMode=false;player.pitPhase=null;
-    player.ang=START_ANGLE;player.prev=START_ANGLE;player.lane=-8;
-    player.speed=24;pos(player);
-    $('pitStatus').textContent='BACK ON TRACK · INSIDE LINE';
-   }
+   player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='PIT SERVICE '+Math.min(100,Math.floor(player.repair/6*100))+'%';if(player.repair>=6){player.damage=0;player.fuel=100;player.tireWear=100;player.pitPhase='out';$('pitStatus').textContent='SERVICE COMPLETE · AUTO EXIT'}}
   }
   updateRivalsAndCollisions(dt);
   updateHUD(dt,brake);
@@ -818,12 +804,11 @@ function tick(dt){
   if(player.lap>=1){player.last=clock-player.lapStart;player.best=Math.min(player.best,player.last)}
   player.lapStart=clock;
   if(player.lap>=cfg.laps){finishRace();return}
-  if(pitRequested&&!player.pitMode){
-   player.pitMode=true;player.pitPhase='in';player.repair=0;pitRequested=false;
-   $('pitStatus').textContent='PIT ENTRY · AUTO SPEED LIMIT';
-   effect(260,.25,'sine',.04);
-  }
  }
+ if(pitRequested&&dayPitCross(player.prev,player.ang)){
+  player.pitMode=true;player.pitPhase='in';player.pitProgress=0;player.repair=0;pitRequested=false;player.speed=Math.min(player.speed,28);dayPitPosition(player);$('pitStatus').textContent='PIT ENTRY · AUTO SPEED LIMIT';
+ }
+
  player.prev=player.ang;
  if(!player.pitMode)pos(player);
  updateRivalsAndCollisions(dt);
@@ -835,10 +820,8 @@ function updateRivalsAndCollisions(dt){
  rivals.forEach((x,i)=>{
   x.think-=dt;x.hitCooldown=Math.max(0,x.hitCooldown-dt);
   if(x.pitPhase){
-   x.mesh.rotation.y=x.pitPhase==='out'?Math.PI:0;
-   if(x.pitPhase==='in'){x.pitTimer+=dt;x.speed=22;if(x.pitTimer<.8){const t=THREE.MathUtils.smoothstep(x.pitTimer,0,.8);x.mesh.position.x=THREE.MathUtils.lerp(x.pitEntryX,0,t);x.mesh.position.z=THREE.MathUtils.lerp(x.pitEntryZ,-193,t)}else{x.mesh.position.x=0;x.mesh.position.z+=x.speed*dt;if(x.mesh.position.z>=-159){x.mesh.position.z=-159;x.speed=0;x.pitPhase='repair';x.pitTimer=0}}}
-   else if(x.pitPhase==='repair'){x.speed=0;x.pitTimer+=dt;x.damage=Math.max(0,x.damage-25*dt);if(x.pitTimer>=4)x.pitPhase='out'}
-   else if(x.pitPhase==='out'){x.speed=22;x.mesh.position.z-=x.speed*dt;if(x.mesh.position.z<=-188){x.pitPhase=null;x.ang=START_ANGLE;x.prev=START_ANGLE;x.lane=-8;x.speed=58;pos(x)}}
+   if(x.pitPhase==='repair'){x.speed=0;x.pitTimer+=dt;x.damage=Math.max(0,x.damage-25*dt);if(x.pitTimer>=4)x.pitPhase='out'}
+   else{x.speed=22;x.pitProgress=Math.min(x.pitPhase==='in'?.5:1,x.pitProgress+x.speed*dt/dayPitLength);dayPitPosition(x);if(x.pitPhase==='in'&&x.pitProgress>=.5){x.pitPhase='repair';x.pitTimer=0}else if(x.pitPhase==='out'&&x.pitProgress>=1)dayPitExit(x)}
    return;
   }
   x.pitCooldown=Math.max(0,x.pitCooldown-dt);
@@ -868,7 +851,7 @@ function updateRivalsAndCollisions(dt){
   x.speed=THREE.MathUtils.clamp(x.speed+Math.min(30*dt,(targetSpeed-x.speed)*Math.min(1,dt*1.5)),0,targetSpeed);
   const aa=cfg.a-17+x.lane,bb=cfg.b-17+x.lane,rr=Math.hypot(aa*Math.sin(x.ang),bb*Math.cos(x.ang));
   x.ang+=(x.speed/rr)*dt;
-  if(crossedStart(x.prev,x.ang)){x.lap++;if(x.damage>=45&&x.pitCooldown<=0){x.pitPhase='in';x.pitCooldown=55;x.pitTimer=0;x.pitEntryX=x.mesh.position.x;x.pitEntryZ=x.mesh.position.z;x.mesh.rotation.y=0}}x.prev=x.ang;if(!x.pitPhase)pos(x);
+  if(crossedStart(x.prev,x.ang))x.lap++;if(dayPitCross(x.prev,x.ang)&&x.damage>=45&&x.pitCooldown<=0){x.pitPhase='in';x.pitCooldown=55;x.pitTimer=0;x.pitProgress=0;dayPitPosition(x)}x.prev=x.ang;if(!x.pitPhase)pos(x);
   if(!difficultySettings[selectedDifficulty].noDamage&&Math.abs(x.lane)>14&&x.speed>20)x.damage=Math.min(100,x.damage+dt*1.8);
  });
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
