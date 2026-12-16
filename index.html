@@ -467,7 +467,7 @@ async function loadRedBullModel(){
    redBullModelRoot.scale.setScalar(scale);
    redBullModelRoot.position.set(-origin[0]*scale,-origin[1]*scale,-origin[2]*scale);
    gltf.scene.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false}});
-   redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);
+   redBullModelRoot.add(gltf.scene);redBullModelRoot.updateMatrixWorld(true);fitRbrRoad(gltf.scene);
    redBullModelState='loaded';redBullGroup.visible=selectedMap==='redbull';
    setMapLoadHint('redbull','โหลดโมเดล 3D ต้นฉบับสำเร็จ · Red Bull Ring พร้อมเล่น');
    return true;
@@ -488,9 +488,24 @@ function rbrTrackTangent(u){
  const before=rbrCurve.getPointAt((w-delta+1)%1),after=rbrCurve.getPointAt((w+delta)%1);
  return after.sub(before).setY(0).normalize();
 }
+const RBR_FIT_N=720;let rbrFit=null;
+function fitRbrRoad(root){
+ const road=root.getObjectByName(rbrRouteData.source_mesh);if(!road)return;
+ const meshes=[];road.traverse(o=>{if(o.isMesh)meshes.push(o)});if(!meshes.length)return;
+ const ray=new THREE.Raycaster(),origin=new THREE.Vector3(),down=new THREE.Vector3(0,-1,0),hits=[];
+ function height(p){origin.copy(p);origin.y+=3;ray.set(origin,down);ray.far=6;hits.length=0;ray.intersectObjects(meshes,false,hits);return hits.length?hits[0].point.y:null}
+ const fit=[];
+ for(let i=0;i<RBR_FIT_N;i++){const u=i/RBR_FIT_N,p=rbrCurve.getPointAt(u),t=rbrTrackTangent(u),side=new THREE.Vector3(-t.z,0,t.x);let best=null;
+ for(let j=0;j<=16;j++){const off=j===0?0:Math.ceil(j/2)*.5*(j%2?1:-1),q=p.clone().addScaledVector(side,off),y=height(q);if(y!==null){best={off,y};break}}
+ if(!best){fit.push({off:0,y:p.y,lo:0,hi:0});continue}
+ let lo=best.off,hi=best.off;for(const sign of [-1,1])for(let j=1;j<=18;j++){const off=best.off+sign*j*.5,q=p.clone().addScaledVector(side,off);if(height(q)===null)break;if(sign<0)lo=off;else hi=off}
+ fit.push({off:(lo+hi)/2,y:best.y,lo,hi});
+ }rbrFit=fit;
+}
+function rbrBounds(u){if(!rbrFit)return {off:0,y:null,lo:-1.5,hi:1.5};const x=((u%1+1)%1)*RBR_FIT_N,i=Math.floor(x),a=rbrFit[i],b=rbrFit[(i+1)%RBR_FIT_N],f=x-i;const off=THREE.MathUtils.lerp(a.off,b.off,f),lo=THREE.MathUtils.lerp(a.lo,b.lo,f)-off+2.4,hi=THREE.MathUtils.lerp(a.hi,b.hi,f)-off-2.4;return {off,y:THREE.MathUtils.lerp(a.y,b.y,f),lo:Math.min(0,lo),hi:Math.max(0,hi)}}
 function rbrTrackPosition(u,lane=0){
  const w=((u%1)+1)%1,p=rbrCurve.getPointAt(w),t=rbrTrackTangent(w);
- return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane);
+ const b=rbrBounds(w);if(rbrFit){p.y=b.y;lane=b.off+THREE.MathUtils.clamp(lane,b.lo,b.hi)}return p.addScaledVector(new THREE.Vector3(-t.z,0,t.x),lane);
 }
 function addTrackRibbon(parent,curve,width,segments,material){
  const positions=[],indices=[];
@@ -508,7 +523,7 @@ async function initializeRbrRoute(){
  const trackLength=curve.getLength();
  if(!Number.isFinite(trackLength)||trackLength<=0)throw new Error('Invalid Red Bull Ring track length');
  // Build all route-dependent geometry only after valid route data is available.
- rbrRouteData=data;rbrCurve=curve;rbrTrackLength=trackLength;addTrackRibbon(redBullGroup,curve,18,2400,new THREE.MeshStandardMaterial({color:0x41454a,roughness:.95,side:THREE.DoubleSide}));
+ rbrRouteData=data;rbrCurve=curve;rbrTrackLength=trackLength;
  const pitCurvePoints=[.94,.96,.985,1.015,1.04,1.06].map((u,i)=>rbrTrackPosition(u,[0,12,16,16,12,0][i]));
  rbrPitCurve=new THREE.CatmullRomCurve3(pitCurvePoints,false,'centripetal',.5);rbrPitCurve.arcLengthDivisions=600;rbrPitCurve.updateArcLengths();
  rbrPitLength=rbrPitCurve.getLength();addTrackRibbon(redBullGroup,rbrPitCurve,7.8,420,rbrPitMaterial);
@@ -665,9 +680,9 @@ function updateRedBullAI(dt){
   }
   if(r.think<=0){
    r.think=selectedDifficulty==='hard'?.08+Math.random()*.08:.14+Math.random()*.12;
-   const lanes=[-5,0,5];const free=lanes.filter(l=>cars.every(o=>{if(o===r||o.pitMode)return true;let g=(o.routeProgress-r.routeProgress)*rbrTrackLength;g=((g+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;return Math.abs(g)>22||Math.abs(o.lane-l)>=4.4}));if(free.length)r.laneTarget=free.reduce((a,b)=>Math.abs(a-r.lane)<Math.abs(b-r.lane)?a:b);
+   const bounds=rbrBounds(r.routeProgress);const lanes=[bounds.lo,0,bounds.hi];const free=lanes.filter(l=>cars.every(o=>{if(o===r||o.pitMode)return true;let g=(o.routeProgress-r.routeProgress)*rbrTrackLength;g=((g+rbrTrackLength/2)%rbrTrackLength+rbrTrackLength)%rbrTrackLength-rbrTrackLength/2;return Math.abs(g)>22||Math.abs(o.lane-l)>=4.4}));if(free.length)r.laneTarget=free.reduce((a,b)=>Math.abs(a-r.lane)<Math.abs(b-r.lane)?a:b);
   }
-  r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-2.5*dt,2.5*dt);
+  r.lane+=THREE.MathUtils.clamp(r.laneTarget-r.lane,-2.5*dt,2.5*dt);const boundsNow=rbrBounds(r.routeProgress);r.lane=THREE.MathUtils.clamp(r.lane,boundsNow.lo,boundsNow.hi);
   const u=((r.routeProgress%1)+1)%1,ta=rbrCurve.getTangentAt(u),tb=rbrCurve.getTangentAt((u+.006)%1),turn=Math.acos(THREE.MathUtils.clamp(ta.dot(tb),-1,1)),cornerSpeed=THREE.MathUtils.clamp(88-turn*440,48,88),base=r.baseSpeed*(selectedDifficulty==='easy'?.88:1),draftAhead=draftBoost(r,[player,...rivals],rbrTrackLength),cautionCap=cautionTimer>0?42:Infinity,targetSpeed=Math.min(base+draftAhead,cornerSpeed,followSpeed,cautionCap);
   r.speed=THREE.MathUtils.clamp(r.speed+(targetSpeed-r.speed)*Math.min(1,dt*1.5),0,targetSpeed);
   const old=r.routeProgress;r.routeProgress+=r.speed*dt/rbrTrackLength;r.damage=Math.max(0,r.damage-dt*.03);
@@ -678,7 +693,7 @@ function updateRedBullAI(dt){
 function tickRedBullRing(dt,throttle,brake,steer){
  updateVehicleWear(dt,throttle,brake,steer);updateRaceControl(dt);
  const diff=difficultySettings[selectedDifficulty];updateAutomaticGear();const gearLimit=Math.min(92*diff.playerMax*(1-player.damage/130)*playerSpeedFactor(),getGearSpeedLimit());const rpmAtThrottle=getEngineRPM(throttle);const revLimited=throttle&&rpmAtThrottle>=REDLINE_RPM-200;player.speed=THREE.MathUtils.clamp(player.speed+((throttle&&!revLimited)?30*GEAR_POWER[currentGear]*(1-player.damage/130)*playerSpeedFactor():-5)*dt-(brake?56*dt:0),0,gearLimit);if(cautionTimer>0)player.speed=Math.min(player.speed,42);
- if(cautionTimer>0)player.speed=Math.min(player.speed,42);player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,-RBR_LANE_LIMIT,RBR_LANE_LIMIT);if(!diff.noDamage&&Math.abs(player.lane)>5.9&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
+ if(cautionTimer>0)player.speed=Math.min(player.speed,42);player.lane=THREE.MathUtils.clamp(player.lane+steer*7.5*THREE.MathUtils.lerp(.65,1,player.speed/92)*dt,rbrBounds(player.routeProgress).lo,rbrBounds(player.routeProgress).hi);if(!diff.noDamage&&Math.abs(player.lane)>5.9&&player.speed>20)player.damage=Math.min(100,player.damage+dt*1.8);
  if(player.pitMode){
   if(player.pitPhase==='in'){player.speed=THREE.MathUtils.clamp(player.speed+(24-player.speed)*Math.min(1,dt*2.4),0,24);player.pitProgress+=player.speed*dt/rbrPitLength;if(player.pitProgress>=.5){player.pitProgress=.5;player.speed=0;player.pitPhase='repair';player.repair=0;$('pitStatus').textContent='PIT BOX · HOLD BRAKE TO REPAIR'}}
   else if(player.pitPhase==='repair'){player.speed=0;if(brake){player.repair+=dt;$('pitStatus').textContent='PIT SERVICE '+Math.min(100,Math.floor(player.repair/6*100))+'%';if(player.repair>=6){player.damage=0;player.fuel=100;player.tireWear=100;player.repair=0;player.pitPhase='out';$('pitStatus').textContent='REPAIRED · EXITING PIT'}}else $('pitStatus').textContent='HOLD BRAKE TO REPAIR'}
