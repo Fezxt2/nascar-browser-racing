@@ -9,6 +9,7 @@ export function createRoute(rows,closed=true){
  const points=closed?[...rows,rows[0]]:rows,dist=[0];
  for(let i=1;i<points.length;i++)dist.push(dist[i-1]+Math.hypot(...points[i].slice(0,3).map((v,j)=>v-points[i-1][j])));
  const length=dist.at(-1);
+ if(!Number.isFinite(length)||length<=0)throw Error('Invalid road profile length');
  function at(u){
   const d=(closed?((u%1)+1)%1:clamp(u,0,1))*length;let l=0,h=dist.length-1;
   while(h-l>1){let m=(l+h)>>1;if(dist[m]<=d)l=m;else h=m}
