@@ -1,0 +1,3 @@
+# Browser runtime dependencies
+
+The game uses same-origin files to avoid CDN outages. three.module.js and the GLTF loader/exporter utilities are from the MIT-licensed Three.js r160 tag (mrdoob/three.js). The BVH modules are from the MIT-licensed three-mesh-bvh v0.7.8 tag (gkjohnson/three-mesh-bvh), specifically the dependency closure of ExtensionUtilities.js. The generated direct/indirect variants are the upstream templates processed with INDIRECT=false/true and INDIRECT_STRING="" / "_indirect". Bare imports of three were rewritten to the same local module URL. Original license files are included.

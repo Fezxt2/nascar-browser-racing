@@ -1,6 +1,8 @@
+import {chooseLane,PIT_SERVICE_SECONDS,serviceVehicle} from './game-core.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRoute,createWalls,overlaps as rbrOverlaps,CAR_SCALE,HALF_WIDTH,HALF_LENGTH,effectiveGearLimit,nextAutoGear} from './redbull-physics.mjs';
+let rng=Number(process.env.NBR_SEED||14);Math.random=()=>((rng=Math.imul(1664525,rng)+1013904223|0)>>>0)/4294967296;
 const profile=JSON.parse(fs.readFileSync('assets/redbull-ring-profile.json','utf8')),rbrRoad=createRoute(profile.samples),rbrPit=createRoute(profile.pit,false),rbrWalls=createWalls(profile.walls);
 const rbrTrackLength=rbrRoad.length,rbrPitLength=rbrPit.length,rbrPitEntry=profile.pitEntry,rbrPitExit=profile.pitExit;
 for(let i=0;i<10000;i++){const u=i/10000,b=rbrRoad.bounds(u);for(const lane of [b.lo,0,b.hi])assert(!rbrWalls.hit(rbrRoad.sample(u,lane)),`road wall ${u} ${lane}`)}
@@ -20,7 +22,7 @@ const html=fs.readFileSync('index.html','utf8'),source=html.slice(html.indexOf('
 const run=eval(source+`
 (()=>{let maxGear=1,passed=0,overlap=0;
  for(let i=0;i<14000;i++){let dt=.025;player.hitCooldown=Math.max(0,player.hitCooldown-dt);player.wallCooldown=Math.max(0,player.wallCooldown-dt);tickRedBullRing(dt,true,false,Math.sin(i*.006)*.5);maxGear=Math.max(maxGear,currentGear);const cars=rbrCars();for(let j=0;j<cars.length;j++)for(let k=j+1;k<cars.length;k++)if(rbrOverlaps(rbrPose(cars[j]),rbrPose(cars[k])))overlap++}
- console.log('race',player.lap,player.routeProgress,'gear',maxGear,'overlap',overlap,'collisions',rbrCollisionCount);assert(player.lap>=3);assert(maxGear===5);assert(overlap===0);
+ console.log('race',player.lap,player.routeProgress,'gear',maxGear,'overlap',overlap,'collisions',rbrCollisionCount);if(player.lap<3)console.log('stuck',rbrCars().map(c=>({p:c.routeProgress,l:c.lane,s:c.speed,b:rbrBounds(c.routeProgress),pose:rbrPose(c),blocked:rbrBlock(c,rbrRoad.sample(c.routeProgress+.00001,c.lane))==='wall'?'wall':rbrCars().indexOf(rbrBlock(c,rbrRoad.sample(c.routeProgress+.00001,c.lane)))})));assert(player.lap>=3);assert(maxGear===5);assert(overlap===0);
  selectedRaceMode='qualifying';Object.assign(player,make(),{routeProgress:rbrPitEntry-.008,speed:20,damage:70,fuel:50,tireWear:30});currentGear=1;pitRequested=true;let entered=false,repaired=false,exited=false;
  for(let i=0;i<10000;i++){tickRedBullRing(.025,true,player.pitPhase==='repair',0);if(player.pitMode)entered=true;if(player.damage===0)repaired=true;if(entered&&!player.pitMode){exited=true;break}}
  console.log('pit',entered,repaired,exited,player.routeProgress,player.lap);assert(entered&&repaired&&exited);assert(Math.abs(player.routeProgress-rbrPitExit)<.001)

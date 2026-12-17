@@ -15,7 +15,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
   state:'idle',track:null,race:null,visual:null,promise:null,
   weather:'rain',wetness:.72,quality:'auto',actualQuality:'balanced',
   qualityState:{avg:0,elapsed:0,scale:1,good:0},active:false,
-  time:0,simTime:0,minimapTime:0,aerial:false,rainAudio:null,
+  time:0,simTime:0,minimapTime:0,audioUpdateAt:0,aerial:false,rainAudio:null,
   hostCars:[player,...rivals],
   async load(){
    if(this.state==='loaded')return true;
@@ -30,7 +30,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
      this.race=createSingaporeRace(this.track,{difficulty:'easy',wetness:this.wetness,carCount:8});
      this.visual=createSingaporeScene(THREE,this.track,{renderer,quality:this.actualQuality,weather:this.weather});
      this.visual.group.visible=false;scene.add(this.visual.group);
-     this.state='loaded';this.sync();
+     this.state='loaded';if(this.active)this.sync();
      onHint('Singapore พร้อมเล่น · ฝน ไฟเมือง คู่แข่ง และ pit stop');
      return true;
     }catch(error){
@@ -41,6 +41,12 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
     }finally{this.promise=null}
    })();
    return this.promise;
+  },
+  dispose(){
+   if(this.state!=='loaded')return;
+   if(this.rainAudio){this.rainAudio.source.stop();this.rainAudio.source.disconnect();this.rainAudio.filter.disconnect();this.rainAudio.gain.disconnect();this.rainAudio=null}
+   if(this.visual){scene.remove(this.visual.group);this.visual.dispose()}
+   this.hostCars.forEach(host=>{host.singaporeCar=null});this.visual=null;this.race=null;this.track=null;this.promise=null;this.state='idle';this.active=false
   },
   sync(){
    if(!this.race)return;
@@ -108,7 +114,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    const label=document.getElementById('singaporeConditions');if(label)label.textContent=WEATHER[this.weather].label;
   },
   frame(dt,now,{frameMs,raceStarted,paused}){
-   if(!this.active||!this.visual||!this.race){this.updateAudio(false);return}
+   if(!this.active||!this.visual||!this.race){if(this.rainAudio&&now>=this.audioUpdateAt){this.audioUpdateAt=now+100;this.updateAudio(false)}return}
    if(!paused)this.time+=dt;
    if(this.quality==='auto'&&raceStarted&&!paused&&document.visibilityState==='visible'&&frameMs<2000){
     if(updateSeattleQuality(this.qualityState,Math.min(200,frameMs))){
@@ -123,7 +129,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
     const b=this.track.bounds,mx=(b.minX+b.maxX)/2,mz=(b.minZ+b.maxZ)/2;
     camera.position.set(mx+690,850,mz+880);camera.fov=48;camera.updateProjectionMatrix();camera.lookAt(mx,20,mz);
    }
-   this.updateAudio(raceStarted&&!paused);
+   if(now>=this.audioUpdateAt){this.audioUpdateAt=now+100;this.updateAudio(raceStarted&&!paused)}
   },
   updateAudio(racing){
    const ctx=getAudioContext?.();if(!ctx)return;
@@ -184,3 +190,4 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
  };
  return game;
 }
+
