@@ -150,6 +150,17 @@ function geometry(s) {
   assert.ok(sg.sceneStats.landmarkCount >= 3, 'Singapore landmarks must be present');
   assert.ok(sg.sceneStats.rainDrops > 0, 'Rain geometry must be present in rainy weather');
 }
+// Model imports are optional user actions, not prerequisites for Singapore.
+async function assertOptionalImports() {
+  const inputs = await page.locator('input[type="file"]').evaluateAll(nodes =>
+    nodes.map(node => ({ id: node.id, required: node.required })));
+  assert.ok(inputs.every(input => ['camaroFile', 'monacoFile'].includes(input.id) && !input.required),
+    'Only explicitly optional model imports may exist');
+  assert.equal(await page.locator('#monacoFile').isVisible(), false,
+    'Monaco import must stay hidden outside the Monaco menu');
+  assert.equal(fileChoosers, 0, 'Singapore must not open any local file chooser');
+}
+
 function noErrors() {
   assert.deepEqual(pageErrors, [], 'Unhandled page errors');
   assert.deepEqual(consoleErrors, [], 'Browser console errors, including shader compilation failures');
@@ -162,8 +173,9 @@ function noErrors() {
 try {
   await page.goto(testUrl.href, { waitUntil: 'domcontentloaded' });
   await waitForGame();
-  assert.equal(await page.locator('input[type="file"]').count(), 0, 'No local file pickers');
+  await assertOptionalImports();
   await selectSingapore();
+  await assertOptionalImports();
   assert.equal(await page.locator('#startRace').isEnabled(), true);
   const initial = await state();
   assert.equal(initial.singapore.weather, 'rain', 'Singapore must start with rain');
@@ -333,7 +345,7 @@ try {
   await waitForSingapore();
   assert.equal(await page.locator('#mapSelect').inputValue(), 'singapore', 'Direct link must select Singapore automatically');
   await startRace();
-  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  await assertOptionalImports();
   check('Direct-link automatic loading', { url: directUrl.href });
   noErrors();
   report.result = 'PASS';
