@@ -342,3 +342,6 @@ check('Live weather preserves state; repeated simulation is deterministic', () =
 
 console.log(JSON.stringify({passed: reports.length, tests: reports}, null, 2));
 
+
+// Run the independent Monaco regression on the same existing CI job.
+await import('./test-monaco-race.mjs');

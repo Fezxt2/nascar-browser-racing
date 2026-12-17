@@ -47,9 +47,19 @@ async function openGame() {
   });
   await page.goto(testUrl.href, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.__NBR_TEST__ === 'function', null, { timeout: 60000 });
-  assert.equal(await page.locator('input[type="file"]').count(), 0, 'The normal game must not require file inputs');
+  await assertOptionalImports(page);
   assert.deepEqual(requests, { 'seattle.glb.gz': 0, 'seattle-route-with-bounds.json': 0 }, 'Seattle assets must load only when selected');
   return { context, page, requests, responses, pageErrors, consoleErrors, fileChoosers: () => fileChoosers };
+}
+
+// Optional user-driven Camaro/Monaco imports are allowed; automatic Seattle
+// loading must not require them or open a file chooser.
+async function assertOptionalImports(page) {
+  const inputs = await page.locator('input[type="file"]').evaluateAll(nodes =>
+    nodes.map(node => ({id: node.id, required: node.required})));
+  assert.ok(inputs.every(input => ['camaroFile', 'monacoFile'].includes(input.id) && !input.required),
+    'Only explicitly optional model imports may exist');
+  assert.equal(await page.locator('#monacoFile').isVisible(), false, 'Monaco import must not be shown in other map menus');
 }
 
 async function waitForModel(page, state = 'loaded') {
@@ -123,7 +133,7 @@ try {
     await waitForModel(page);
     await page.click('#startRace');
     await waitForRace(page);
-    assert.equal(await page.locator('input[type="file"]').count(), 0);
+    await assertOptionalImports(page);
     assertNoUnexpectedErrors(game);
     results.push({ scenario: 'automatic load, session reuse, and page reload', result: 'PASS', responses });
   } finally {

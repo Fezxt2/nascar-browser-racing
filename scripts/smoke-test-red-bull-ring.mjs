@@ -57,7 +57,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector('#mainMenu')?.classList.contains('hide'),
       null,
-      { timeout: 10000 }
+      { timeout: 180000 }
     );
   } catch (error) {
     const diagnostics = await page.evaluate(() => ({
@@ -69,20 +69,29 @@ try {
     throw new Error('Race start did not complete: ' + JSON.stringify(diagnostics) + ' console=' + JSON.stringify(errors));
   }
 
+  // Software WebGL on CI can render far below 60 FPS. The game deliberately
+  // bounds physics catch-up, so countdown and race progress use simulation time.
+  // Keep all gameplay assertions; allow a bounded real-time watchdog instead.
+  const waitForState = async (label, predicate, arg = null, timeout = 180000) => {
+    try { await page.waitForFunction(predicate, arg, { timeout }); }
+    catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        state: window.__NBR_TEST__?.(), count: document.querySelector('#count')?.textContent,
+        countClass: document.querySelector('#count')?.className,
+        frames: window.__rbrAnimationFrames, menu: document.querySelector('#mainMenu')?.className
+      })).catch(() => null);
+      throw new Error(label + ': ' + error.message + ' diagnostics=' + JSON.stringify(diagnostics) + ' console=' + JSON.stringify(errors));
+    }
+  };
   const countdownTrace = [];
-  await page.waitForFunction(
-    () => window.__NBR_TEST__?.().go === true,
-    null,
-    { timeout: 12000 }
-  );
+  await waitForState('Red Bull countdown reaches GO', () => window.__NBR_TEST__?.().go === true);
   countdownTrace.push('GO!');
-  await page.waitForFunction(
-    () => document.querySelector('#count')?.classList.contains('hide'),
-    null,
-    { timeout: 8000 }
-  );
+  await waitForState('Red Bull countdown overlay clears', () => document.querySelector('#count')?.classList.contains('hide'));
   const aiGridStart = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
-  await page.waitForTimeout(1800);
+  await waitForState('Red Bull AI grid advances', before => {
+    const rivals = window.__NBR_TEST__?.().rivals || [];
+    return rivals.length === 7 && rivals.filter((car, index) => car.speed > 8 && car.routeProgress > before[index].routeProgress).length >= 6;
+  }, aiGridStart);
   const aiGridEnd = await page.evaluate(() => window.__NBR_TEST__?.().rivals || []);
   if (aiGridStart.length !== 7 || aiGridEnd.length !== 7 ||
       aiGridEnd.filter((car, index) => car.speed > 8 && car.routeProgress > aiGridStart[index].routeProgress).length < 6) {
@@ -103,14 +112,14 @@ try {
   await page.waitForFunction(
     () => Number.parseInt(document.querySelector('#speed')?.textContent || '0', 10) > 0,
     null,
-    { timeout: 8000 }
+    { timeout: 180000 }
   );
-  await page.waitForTimeout(1200);
+  // Wait for actual acceleration rather than elapsed wall time.
   const speedWhileAccelerating = Number.parseInt(await page.locator('#speed').innerText(), 10);
   if (speedWhileAccelerating <= 0) {
     throw new Error('Player speed stayed at zero while accelerating');
   }
-  await page.waitForFunction(() => (window.__NBR_TEST__?.().rpm || 0) >= 7900, null, { timeout: 8000 });
+  await waitForState('Manual gearbox reaches redline', () => (window.__NBR_TEST__?.().rpm || 0) >= 7900);
   const manualRpmAtLimit = await page.evaluate(() => window.__NBR_TEST__?.().rpm);
   const limiterActive = await page.evaluate(() => window.__NBR_TEST__?.().revLimiter);
   const shiftWarningActive = await page.evaluate(() => window.__NBR_TEST__?.().shiftWarning);
@@ -126,7 +135,7 @@ try {
   const laneBeforeSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.down('a');
   try {
-    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane > before + 0.02; }, laneBeforeSteering, { timeout: 15000 });
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane > before + 0.02; }, laneBeforeSteering, { timeout: 180000 });
   } finally { await page.keyboard.up('a'); }
   const laneAfterA = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA <= laneBeforeSteering + 0.02) {
@@ -134,7 +143,7 @@ try {
   }
   await page.keyboard.down('d');
   try {
-    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane < before - 0.02; }, laneAfterA, { timeout: 15000 });
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane < before - 0.02; }, laneAfterA, { timeout: 180000 });
   } finally { await page.keyboard.up('d'); }
   const laneAfterD = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
@@ -151,11 +160,11 @@ try {
   await page.click('[data-gearbox="auto"]');
   await page.selectOption('#mapSelect', 'day');
   await page.click('#startRace');
-  await page.waitForFunction(() => document.querySelector('#mainMenu')?.classList.contains('hide'), null, { timeout: 10000 });
-  await page.waitForFunction(() => document.querySelector('#count')?.textContent === 'GO!', null, { timeout: 12000 });
-  await page.waitForFunction(() => document.querySelector('#count')?.classList.contains('hide'), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('#mainMenu')?.classList.contains('hide'), null, { timeout: 180000 });
+  await waitForState('Daytona countdown reaches GO', () => window.__NBR_TEST__?.().go === true);
+  await waitForState('Daytona countdown overlay clears', () => document.querySelector('#count')?.classList.contains('hide'));
   await page.keyboard.down('w');
-  await page.waitForFunction(() => (window.__NBR_TEST__?.().gear || 1) >= 2, null, { timeout: 10000 });
+  await waitForState('Daytona automatic upshift', () => (window.__NBR_TEST__?.().gear || 1) >= 2);
   const automaticGear = await page.evaluate(() => window.__NBR_TEST__?.().gear);
   await page.keyboard.up('w');
   if (automaticGear < 2) throw new Error('Automatic gearbox did not shift up under acceleration');
