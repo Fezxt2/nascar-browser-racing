@@ -51,6 +51,9 @@ jobs:
           cat /tmp/nbr-pages-server.log
           exit 1
 
+      - name: Test Monaco auto-loading and no-pit controls
+        run: node scripts/smoke-test-monaco.mjs
+
       - name: Test Seattle automatic loading and retry
         run: node scripts/smoke-test-seattle.mjs
 
