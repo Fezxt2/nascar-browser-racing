@@ -11,3 +11,6 @@ const a={x:0,y:0,z:0,dx:0,dz:1};assert(bodyOverlap(a,{...a,z:8},2.7,4.6));assert
 const self={lane:0,progress:0},other={lane:0,progress:10},rear={lane:-6,progress:-8};assert.equal(chooseLane({current:0,candidates:[-6,0,6],cars:[self,other,rear],self,gap:(a,b)=>b.progress-a.progress}),6);
 let car={damage:70,fuel:23,tireWear:18,repair:PIT_SERVICE_SECONDS};serviceVehicle(car);assert.deepEqual(car,{damage:0,fuel:100,tireWear:100,repair:0});
 console.log('PASS fixed-step 30/45/60/90/120/144Hz, pause, catchup cap, all gear profiles, multitouch, SAT, AI lane reservation, pit service');
+
+assert.equal(engineRpm(97.9,100,true),8100);
+assert.equal(engineRpm(100,100,true),8100);
