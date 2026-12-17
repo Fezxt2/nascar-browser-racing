@@ -11,7 +11,7 @@ function colorMap(src,i){const im=src.image,w=im.width,h=im.height,cv=document.c
   if(i===3||i===4){const value=i===3?.42+max*.45:.13+max*.24;for(let q=0;q<3;q++)a[p+q]=Math.round(value*255);continue}
   const target=COLORS[i][1],hh=((target+(blue?.035:0))*6+6)%6,c=delta,x=c*(1-Math.abs(hh%2-1)),m=min;
   const rgb=hh<1?[c,x,0]:hh<2?[x,c,0]:hh<3?[0,c,x]:hh<4?[0,x,c]:hh<5?[x,0,c]:[c,0,x];for(let q=0;q<3;q++)a[p+q]=Math.round(Math.min(1,rgb[q]+m)*255)
- }ctx.putImageData(px,0,0);const tex=src.clone();tex.image=cv;tex.needsUpdate=true;return tex}
+ }ctx.putImageData(px,0,0);const tex=src.clone();tex.source=new THREE.Source(cv);tex.needsUpdate=true;return tex}
 function buildVisual(template,i){
  const visual=new THREE.Group(),model=template.clone(true);visual.add(model);model.updateMatrixWorld(true);
  const body=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(/^GroundShadow/i.test(o.name))o.visible=false;else body.push(o)}});if(!body.length)throw Error('No visible car mesh');
