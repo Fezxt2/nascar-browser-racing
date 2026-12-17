@@ -125,12 +125,12 @@ function check(name, details = {}) {
 function finite(values, description) {
   assert.ok(values.every(Number.isFinite), description + ': ' + JSON.stringify(values));
 }
-function geometry(s) {
+function geometry(s, expectedCars = 8) {
   finite(s.worldPosition, 'Finite player position');
   finite(s.cameraPosition, 'Finite camera position');
   assert.equal(s.rivals.length, 7, 'Singapore quick race must initialize seven opponents');
   const sg = s.singapore;
-  assert.equal(sg.cars.length, 8, 'Singapore simulation must contain the player and seven bots');
+  assert.equal(sg.cars.length, expectedCars, 'Singapore simulation must contain the requested race grid');
   for (const [index, car] of sg.cars.entries()) {
     finite([car.x, car.y, car.z, car.yaw, car.speed, car.routeProgress], 'Finite car ' + index);
     assert.equal(typeof car.pitMode, 'boolean', 'Pit mode must be reported for car ' + index);
@@ -239,43 +239,89 @@ try {
   await page.evaluate(() => window.__NBR_SINGAPORE_TEST__({ action: 'camera', view: 'chase' }));
   await frames();
 
-  // Start on the real approach at 30 m/s. Only keyboard input drives the corner;
-  // the setup hook does not steer, follow the route, or advance the simulation.
-  const turnSetup = await page.evaluate(() => window.__NBR_SINGAPORE_TEST__({ action: 'placeBeforeTurn' }));
-  const turnStart = turnSetup.cars[0];
+  // The previous checks exercise traffic and genuine Playwright W/A key presses.
+  // Isolate handling in a real qualifying session: a teleported player in a
+  // live eight-car grid can otherwise be struck by an unrelated approaching AI.
+  await menu();
+  await page.selectOption('#raceModeSelect', 'qualifying');
+  await startRace();
+  assert.equal((await state()).singapore.cars.length, 1, 'First-corner handling must be tested without traffic');
+
+  // Read-only course lookahead drives A/D/release through the same keyboard
+  // listeners as normal gameplay. Decisions occur on rendered frames using
+  // simulation time, not Playwright round-trip latency. No pose, velocity,
+  // collision counters, physics clock or steering state is written after setup.
+  const turn = await page.evaluate(async () => {
+    const { createSingaporeTrack } = await import('./singapore-track.mjs?v=green-steering-1');
+    const track = createSingaporeTrack();
+    const setup = window.__NBR_SINGAPORE_TEST__({ action: 'placeBeforeTurn' });
+    const start = setup.cars[0], startedAt = performance.now();
+    const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
+    const key = (name, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+      key: name, code: 'Key' + name.toUpperCase(), bubbles: true, cancelable: true
+    }));
+    let held = '', maximumLane = Math.abs(start.lane), nextDecision = setup.simTime;
+    let previousSteer = 0;
+    const directions = new Set();
+    const release = () => { if (held) key(held, false); key('w', false); };
+    key('w', true);
+    return new Promise((resolve, reject) => {
+      const frame = () => {
+        try {
+          const s = window.__NBR_TEST__(), car = s.singapore.cars[0];
+          if (!car || s.runtimeFault) throw Error('Singapore runtime stopped during corner');
+          maximumLane = Math.max(maximumLane, Math.abs(car.lane));
+          const metres = car.routeProgress * track.length;
+          if (metres >= 570) {
+            release();
+            resolve({ setup, end: s, maximumLane, directions: [...directions] });
+            return;
+          }
+          if (s.singapore.simTime - setup.simTime > 15 || performance.now() - startedAt > 180000)
+            throw Error('First-corner driver failed to reach exit: ' + JSON.stringify({ metres, lane: car.lane, speed: car.speed, contacts: car.collisionCount }));
+          if (s.singapore.simTime + 1e-6 >= nextDecision) {
+            nextDecision = s.singapore.simTime + .08;
+            const target = track.sample(car.routeProgress + Math.max(10, car.speed * .35) / track.length);
+            const error = angle(Math.atan2(target.x - car.x, target.z - car.z) - car.yaw);
+            const steer = Math.abs(error) < .035 ? 0 : Math.sign(error);
+            directions.add(steer);
+            if (steer !== previousSteer) {
+              if (held) key(held, false);
+              held = steer > 0 ? 'a' : steer < 0 ? 'd' : '';
+              if (held) key(held, true);
+              previousSteer = steer;
+            }
+          }
+          requestAnimationFrame(frame);
+        } catch (error) { release(); reject(error); }
+      };
+      requestAnimationFrame(frame);
+    });
+  });
+  const turnSetup = turn.setup, turnStart = turnSetup.cars[0];
+  const afterTurn = turn.end, turnCar = afterTurn.singapore.cars[0];
   finite([turnStart.yaw, turnStart.collisionCount], 'First-turn setup diagnostics');
-  await page.keyboard.down('w');
-  try {
-    await page.waitForFunction(() => {
-      const s = window.__NBR_TEST__();
-      return s.routeProgress * s.singapore.trackLength >= 470;
-    }, null, { timeout: 90000 });
-    await page.keyboard.down('a');
-    try {
-      await page.waitForFunction(startYaw => {
-        const yaw = window.__NBR_TEST__().singapore.cars[0].yaw;
-        return Math.atan2(Math.sin(yaw - startYaw), Math.cos(yaw - startYaw)) > 1.055;
-      }, turnStart.yaw, { timeout: 90000 });
-    } finally { await page.keyboard.up('a'); }
-    await page.waitForFunction(() => {
-      const s = window.__NBR_TEST__();
-      return s.routeProgress * s.singapore.trackLength >= 570;
-    }, null, { timeout: 90000 });
-  } finally { await page.keyboard.up('w'); }
-  const afterTurn = await state(), turnCar = afterTurn.singapore.cars[0];
   const headingChange = Math.atan2(Math.sin(turnCar.yaw - turnStart.yaw), Math.cos(turnCar.yaw - turnStart.yaw));
-  geometry(afterTurn);
+  geometry(afterTurn, 1);
+  assert.ok(turn.directions.includes(1), 'The test must exercise the left steering key');
   assert.equal(turnCar.collisionCount, turnStart.collisionCount, 'Keyboard steering must clear the first corner without contact');
+  assert.ok(turn.maximumLane < 7, 'The car must remain within the road throughout the first corner');
   assert.ok(Math.abs(turnCar.lane) < 7, 'The car must exit the first corner within the road');
   assert.ok(headingChange > 0.8 && headingChange < 1.35, 'The player must steer through the first corner and straighten');
   assert.ok(turnCar.speed > 20, 'The first corner must remain playable at a normal racing pace');
   check('Keyboard first corner', {
     simulationSeconds: afterTurn.singapore.simTime - turnSetup.simTime,
-    headingChange, lane: turnCar.lane, speed: turnCar.speed,
-    collisionCount: turnCar.collisionCount,
-    routeMetres: turnCar.routeProgress * afterTurn.singapore.trackLength
+    headingChange, lane: turnCar.lane, maximumLane: turn.maximumLane, speed: turnCar.speed,
+    collisionCount: turnCar.collisionCount, routeMetres: turnCar.routeProgress * afterTurn.singapore.trackLength
   });
   await screenshot('turn-greenery');
+
+  // Restore the full grid so pit entry and safe merging are still tested in
+  // actual race traffic rather than the isolated handling scenario.
+  await menu();
+  await page.selectOption('#raceModeSelect', 'race');
+  await startRace();
+  assert.equal((await state()).singapore.cars.length, 8, 'Pit regression must use a full race grid');
 
   // Setup only chooses the starting pose and service needs. The keyboard request,
   // entry limiter, service duration, and merge below use ordinary gameplay logic.
