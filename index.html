@@ -1084,8 +1084,8 @@ async function loadCamaroFleet(file){
  try{
   const {installCamaro,readSavedCar,saveCar}=await import('./camaro-model.mjs?v=3');
   let bytes=file?await file.arrayBuffer():await readSavedCar().catch(()=>null);
-  if(!bytes&&!file){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);try{const response=await fetch('./assets/nascar_camaro_2018__www.vecarz.com.glb',{signal:ctrl.signal});if(response.ok)bytes=await response.arrayBuffer()}catch{}finally{clearTimeout(timer)}}
-  if(!bytes){status.textContent='เลือกไฟล์ Camaro GLB ที่แนบมา · ใช้กับผู้เล่นและ AI ทั้ง 8 คัน';return}
+  if(!bytes&&!file){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);try{const manifestResponse=await fetch('./assets/optional-models.json',{signal:ctrl.signal});if(manifestResponse.ok){const manifest=await manifestResponse.json();if(manifest.camaro==='nascar_camaro_2018__www.vecarz.com.glb'){const response=await fetch('./assets/'+manifest.camaro,{signal:ctrl.signal});if(response.ok)bytes=await response.arrayBuffer()}}}catch{}finally{clearTimeout(timer)}}
+  if(!bytes){status.textContent='ใช้รถเดิมได้ทันที · นำเข้า Camaro GLB เพื่อเปลี่ยนรถทั้ง 8 คัน (ไม่จำเป็น)';return}
   await installCamaro(bytes,[player,...rivals]);camaroReady=true;status.textContent='CAMARO 2018 V3 · 8 liveries · พร้อมเล่นทุกสนาม';
   if(file){try{await saveCar(bytes)}catch{status.textContent+=' · บันทึกในเบราว์เซอร์ไม่ได้ กรุณาเลือกใหม่ครั้งถัดไป'}}
  }catch(error){console.warn('Camaro import failed',error);status.textContent='โหลดรถไม่สำเร็จ · '+error.message+' · ใช้รถเดิม'}
