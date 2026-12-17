@@ -1,3 +1,6 @@
+import '../test-game-core.mjs';
+import '../test-vendor.mjs';
+import '../test-redbull.mjs';
 import assert from 'node:assert/strict';
 import {createSingaporeTrack} from '../singapore-track.mjs';
 import {createSingaporeRace} from '../singapore-race.mjs';
@@ -338,3 +341,4 @@ check('Live weather preserves state; repeated simulation is deterministic', () =
 });
 
 console.log(JSON.stringify({passed: reports.length, tests: reports}, null, 2));
+

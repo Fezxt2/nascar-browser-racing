@@ -1,3 +1,4 @@
+import {bodyOverlap,autoGear} from './game-core.mjs';
 // Runtime uses an offline profile extracted from the original GLB asphalt.
 // No BVH construction or per-frame model-wide raycasts.
 export const CAR_SCALE=.38, HALF_WIDTH=2.72*CAR_SCALE, HALF_LENGTH=4.65*CAR_SCALE;
@@ -22,17 +23,9 @@ export function createRoute(rows,closed=true){
  return {length,at,bounds,sample,tangent};
 }
 // Full oriented car-body SAT, rather than relative progress/lane guesses.
-export function overlaps(a,b,padding=.08){
- if(Math.abs(a.y-b.y)>1.4)return false;
- const d=[b.x-a.x,b.z-a.z],axes=[[a.dx,a.dz],[-a.dz,a.dx],[b.dx,b.dz],[-b.dz,b.dx]];
- for(const [x,z] of axes){
-  const radius=c=>HALF_LENGTH*Math.abs(c.dx*x+c.dz*z)+HALF_WIDTH*Math.abs(-c.dz*x+c.dx*z);
-  if(Math.abs(d[0]*x+d[1]*z)>=radius(a)+radius(b)+padding)return false;
- }
- return true;
-}
+export function overlaps(a,b,padding=.08){return bodyOverlap(a,b,HALF_WIDTH,HALF_LENGTH,padding,1.4)}
 export function effectiveGearLimit(base,ratio,wear,caution){return Math.min(base*ratio*wear,caution?42:Infinity)}
-export function nextAutoGear(gear,speed,limit){if(gear<5&&speed>=limit(gear)*.92&&limit(gear+1)>limit(gear)*1.02)return gear+1;if(gear>1&&speed<limit(gear-1)*.65)return gear-1;return gear}
+export const nextAutoGear=autoGear;
 // Spatial hash of cross-sections of steep original model triangles at chassis height.
 export function createWalls(segments){
  const grid=new Map(),size=8,key=(x,z)=>x+','+z;

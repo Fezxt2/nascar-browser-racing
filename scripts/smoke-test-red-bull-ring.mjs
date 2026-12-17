@@ -189,3 +189,6 @@ try {
 } finally {
   await browser.close();
 }
+
+
+await import('./smoke-test-shared.mjs');

@@ -1,3 +1,4 @@
+import {chooseLane,bodyOverlap} from './game-core.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wrap=(x,n)=>((x%n)+n)%n;
 export class SeattleRoute {
@@ -16,4 +17,22 @@ export class SeattleRoute {
  gap(a,b){return wrap(b-a+.5,1)*this.length-this.length/2}
 }
 export function trafficCap(route,car,cars){let cap=Infinity;for(const other of cars){if(other===car)continue;const gap=route.gap(car.routeProgress,other.routeProgress);if(gap>0&&gap<150&&Math.abs(other.lane-car.lane)<5.5)cap=Math.min(cap,Math.sqrt(Math.max(0,other.speed**2+2*18*(gap-12))));}return cap}
-export function stepSeattleAI(route,cars,dt,caution=false,scale=1){const snapshot=cars.map(c=>({...c}));for(let i=0;i<cars.length;i++){const c=cars[i],old=snapshot[i];if(c.human)continue;const target=Math.min(c.baseSpeed*scale,route.speedCap(old.routeProgress),trafficCap(route,old,snapshot),caution?42:Infinity);c.speed=Math.max(0,Math.min(target,old.speed+15*dt));const next=old.routeProgress+c.speed*dt/route.length;c.lap+=Math.floor(next)-Math.floor(old.routeProgress);c.routeProgress=next;const [lo,hi]=route.limits(next);c.lane=clamp(0,lo,hi)}}
+export function stepSeattleAI(route,cars,dt,caution=false,scale=1){
+ const snapshot=cars.map(c=>({...c}));
+ for(let i=0;i<cars.length;i++){
+  const c=cars[i],old=snapshot[i];if(c.human)continue;
+  let [lo,hi]=route.limits(old.routeProgress),[aheadLo,aheadHi]=route.limits(old.routeProgress+Math.max(12,old.speed*.5)/route.length);
+  lo=Math.max(lo,aheadLo);hi=Math.min(hi,aheadHi);
+  const candidates=lo<=hi?[lo,clamp(0,lo,hi),hi]:[0];
+  const targetLane=chooseLane({current:old.lane,candidates,cars:snapshot,self:old,gap:(a,b)=>route.gap(a.routeProgress,b.routeProgress),clearance:5.5,lookAhead:Math.max(25,old.speed*.7),lookBehind:15})??old.lane;
+  const [nowLo,nowHi]=route.limits(old.routeProgress);
+  let lane=clamp(old.lane+clamp(targetLane-old.lane,-2.5*dt,2.5*dt),nowLo,nowHi);
+  const target=Math.min(c.baseSpeed*scale,route.speedCap(old.routeProgress),trafficCap(route,{...old,lane},snapshot.filter(o=>o!==old)),caution?42:Infinity);
+  c.speed=Math.max(0,Math.min(target,old.speed+15*dt));
+  let next=old.routeProgress+c.speed*dt/route.length;
+  let pose=route.sample(next,lane);
+  // Do not enter an occupied body footprint; preserve the previous pose if needed.
+  for(let j=0;j<snapshot.length;j++){if(i===j)continue;const other=route.sample(snapshot[j].routeProgress,snapshot[j].lane);if(bodyOverlap(pose,other,2.72*.84,4.65*.84)){next=old.routeProgress;pose=route.sample(next,old.lane);c.speed=Math.min(c.speed,snapshot[j].speed);break}}
+  c.lap+=Math.floor(next)-Math.floor(old.routeProgress);c.routeProgress=next;c.lane=pose.lane
+ }
+}

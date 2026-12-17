@@ -1,3 +1,4 @@
+import {bodyOverlap,PIT_SERVICE_SECONDS,serviceVehicle} from './game-core.mjs';
 /**
  * Browser-independent Singapore race simulation.
  * createSingaporeRace(track, {difficulty, wetness, carCount}) exposes:
@@ -138,7 +139,7 @@ export function createSingaporeRace(track, initialOptions = {}) {
       car.damage *= 1 - fraction;
       car.serviceRemaining = Math.max(0, car.serviceRemaining - dt);
       if (car.serviceRemaining === 0) {
-        car.fuel = 100; car.tireWear = 100; car.damage = 0;
+        serviceVehicle(car);
         car.pitPhase = 'out'; car.pitTimer = 0; car.pitStops++;
         events.push({ type: 'pit-service', index: car.index });
       }
@@ -166,7 +167,7 @@ export function createSingaporeRace(track, initialOptions = {}) {
     }
     if (car.pitPhase === 'in' && next >= car._pitStopProgress - .03 / track.pit.length) {
       next = car._pitStopProgress; car.speed = 0; car.pitPhase = 'repair'; car.pitTimer = 0;
-      car._serviceDuration = 3.6 + car.damage * .022;
+      car._serviceDuration = PIT_SERVICE_SECONDS;
       car.serviceRemaining = car._serviceDuration;
       events.push({ type: 'pit-stop', index: car.index });
     }
@@ -357,7 +358,8 @@ export function createSingaporeRace(track, initialOptions = {}) {
       const other = cars[index];
       if (other.pitMode) continue;
       const gap = track.gap(player.routeProgress, other.routeProgress), side = player.lane - other.lane;
-      if (Math.abs(gap) > 9 || Math.abs(side) > 4.7 || Math.hypot(player.x - other.x, player.z - other.z) > 10) continue;
+      const body=c=>({x:c.x,y:c.y,z:c.z,dx:Math.sin(c.yaw),dz:Math.cos(c.yaw)});
+      if (!bodyOverlap(body(player),body(other),HALF_WIDTH,HALF_LENGTH)) continue;
       if (player.hitCooldown <= 0) {
         player.hitCooldown = .65; other.hitCooldown = .65; player.collisionCount++;
         if (DIFFICULTY[options.difficulty].damage) { player.damage = Math.min(100, player.damage + 2.5); other.damage = Math.min(100, other.damage + 1.5); }
@@ -403,3 +405,4 @@ export function createSingaporeRace(track, initialOptions = {}) {
   reset(initialOptions);
   return api;
 }
+
