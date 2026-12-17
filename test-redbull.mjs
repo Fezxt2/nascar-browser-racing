@@ -28,3 +28,5 @@ const run=eval(source+`
  console.log('pit',entered,repaired,exited,player.routeProgress,player.lap);assert(entered&&repaired&&exited);assert(Math.abs(player.routeProgress-rbrPitExit)<.001)
 })()`);
 console.log('pass road geometry, original obstacle cross-sections, car SAT, race and pit simulation');
+
+assert.throws(()=>createRoute(Array.from({length:4},()=>[0,0,0])),/Invalid road profile length/);
