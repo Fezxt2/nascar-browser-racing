@@ -22,7 +22,7 @@ export function autoGear(gear,speed,limit){
  return gear
 }
 export function engineRpm(speed,cap,throttle,idle=900,redline=8100){
- const load=clamp(Math.abs(speed)/Math.max(1,cap),0,1);return Math.round(idle+load*(redline-idle)+(throttle&&load<.98?180:0))
+ const load=clamp(Math.abs(speed)/Math.max(1,cap),0,1);return Math.min(redline,Math.round(idle+load*(redline-idle)+(throttle&&load<.98?180:0)))
 }
 export function createInputs(){
  const keyboard=new Set(),pointers=new Map();
