@@ -51,16 +51,27 @@ jobs:
           cat /tmp/nbr-pages-server.log
           exit 1
 
+      - name: Test shared simulation primitives
+        run: node test-game-core.mjs
+
+      - name: Test Red Bull physics regression
+        if: ${{ !cancelled() }}
+        run: node test-redbull.mjs
+
       - name: Test Monaco auto-loading and no-pit controls
+        if: ${{ !cancelled() }}
         run: node scripts/smoke-test-monaco.mjs
 
       - name: Test Seattle automatic loading and retry
+        if: ${{ !cancelled() }}
         run: node scripts/smoke-test-seattle.mjs
 
       - name: Test Singapore rain, city and pit stop
+        if: ${{ !cancelled() }}
         run: node scripts/smoke-test-singapore.mjs
 
       - name: Test Red Bull Ring model loading and driving
+        if: ${{ !cancelled() }}
         run: node scripts/smoke-test-red-bull-ring.mjs
 
       - name: Upload Singapore screenshots and diagnostics
