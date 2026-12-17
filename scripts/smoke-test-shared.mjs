@@ -30,7 +30,18 @@ try{
   await desktop.waitForTimeout(500);assert.equal((await state(desktop)).clock,before);
   await desktop.click('#resume');
   await desktop.waitForFunction(t=>window.__NBR_TEST__().clock>t,before,{timeout:40000});
-  await desktop.click('#pause');await desktop.click('#toMenu');
+  if(map==='night')await desktop.click('#pause');
+  else await desktop.keyboard.down('w');
+  await desktop.keyboard.press('Escape');
+  assert(await desktop.locator('#mainMenu').isVisible());
+  assert.equal(await desktop.locator('#overlay').isVisible(),false);
+  const exited=await state(desktop);
+  assert.equal(exited.raceStarted,false);
+  assert.equal(exited.go,false);
+  assert.equal(exited.inputs.gas,false);
+  await desktop.keyboard.up('w');
+  await desktop.waitForTimeout(300);
+  assert.equal((await state(desktop)).clock,exited.clock);
  }
  await desktop.close();
  const mobile=await prepare({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -52,5 +63,5 @@ try{
  await mobile.waitForFunction(t=>window.__NBR_TEST__().clock>t,before,{timeout:30000});
  assert.equal((await state(mobile)).runtimeFault,false);
  assert.deepEqual(errors,[]);
- console.log('PASS Daytona day/night, no CDN, pause/resume, landscape, multi-pointer input');
+ console.log('PASS Daytona day/night, no CDN, pause/resume, Esc to menu, landscape, multi-pointer input');
 }finally{await browser.close()}
