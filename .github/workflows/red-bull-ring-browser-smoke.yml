@@ -73,7 +73,10 @@ jobs:
 
       - name: Test Daytona, mobile rotation and controls
         if: ${{ !cancelled() }}
-        run: node scripts/smoke-test-shared.mjs
+        run: |
+          node scripts/test-daytona.mjs
+          node scripts/smoke-test-shared.mjs
+          node scripts/smoke-test-daytona.mjs
 
       - name: Test Monaco auto-loading and no-pit controls
         if: ${{ !cancelled() }}
