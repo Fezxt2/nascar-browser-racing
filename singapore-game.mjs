@@ -10,12 +10,12 @@ const COLORS=['#ffffff','#4ab7ff','#ffd25b','#ccd5e5','#a5b4c8','#31dc9e','#ff9e
 
 // Adapter for the existing game's UI, car meshes and race clock.
 // Track geometry and race simulation remain in their own pure modules.
-export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,onHint,getAudioContext}){
+export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,mainView,onHint}){
  const game={
   state:'idle',track:null,race:null,visual:null,promise:null,
   weather:'rain',wetness:.72,quality:'auto',actualQuality:'balanced',
   qualityState:{avg:0,elapsed:0,scale:1,good:0},active:false,
-  time:0,simTime:0,minimapTime:0,audioUpdateAt:0,aerial:false,rainAudio:null,
+  time:0,simTime:0,minimapTime:0,aerial:false,
   hostCars:[player,...rivals],
   async load(){
    if(this.state==='loaded')return true;
@@ -24,7 +24,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    this.promise=(async()=>{
     try{
      const [{createSingaporeTrack},{createSingaporeRace},{createSingaporeScene}]=await Promise.all([
-      import('./singapore-track.mjs?v=green-steering-1'),import('./singapore-race.mjs?v=green-steering-1'),import('./singapore-scene.mjs?v=green-steering-1')
+      import('./singapore-track.mjs?v=green-steering-1'),import('./singapore-race.mjs?v=green-steering-1'),import('./singapore-scene.mjs?v=surface-2')
      ]);
      this.track=createSingaporeTrack();
      this.race=createSingaporeRace(this.track,{difficulty:'easy',wetness:this.wetness,carCount:8});
@@ -44,7 +44,6 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
   },
   dispose(){
    if(this.state!=='loaded')return;
-   if(this.rainAudio){this.rainAudio.source.stop();this.rainAudio.source.disconnect();this.rainAudio.filter.disconnect();this.rainAudio.gain.disconnect();this.rainAudio=null}
    if(this.visual){scene.remove(this.visual.group);this.visual.dispose()}
    this.hostCars.forEach(host=>{host.singaporeCar=null});this.visual=null;this.race=null;this.track=null;this.promise=null;this.state='idle';this.active=false
   },
@@ -114,7 +113,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    const label=document.getElementById('singaporeConditions');if(label)label.textContent=WEATHER[this.weather].label;
   },
   frame(dt,now,{frameMs,raceStarted,paused}){
-   if(!this.active||!this.visual||!this.race){if(this.rainAudio&&now>=this.audioUpdateAt){this.audioUpdateAt=now+100;this.updateAudio(false)}return}
+   if(!this.active||!this.visual||!this.race)return;
    if(!paused)this.time+=dt;
    if(this.quality==='auto'&&raceStarted&&!paused&&document.visibilityState==='visible'&&frameMs<2000){
     if(updateSeattleQuality(this.qualityState,Math.min(200,frameMs))){
@@ -129,19 +128,6 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
     const b=this.track.bounds,mx=(b.minX+b.maxX)/2,mz=(b.minZ+b.maxZ)/2;
     camera.position.set(mx+690,850,mz+880);camera.fov=48;camera.updateProjectionMatrix();camera.lookAt(mx,20,mz);
    }
-   if(now>=this.audioUpdateAt){this.audioUpdateAt=now+100;this.updateAudio(raceStarted&&!paused)}
-  },
-  updateAudio(racing){
-   const ctx=getAudioContext?.();if(!ctx)return;
-   if(!this.rainAudio&&this.active&&racing&&this.wetness>0){
-    const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.65;
-    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
-    source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=1700;gain.gain.value=0;
-    source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);source.start();
-    this.rainAudio={source,filter,gain};
-   }
-   if(this.rainAudio)this.rainAudio.gain.gain.setTargetAtTime((this.active&&racing)? .04*this.wetness:0,ctx.currentTime,.3);
   },
   drawMinimap(){
    if(!this.track||!this.race)return;
@@ -169,7 +155,7 @@ export function createSingaporeGame({THREE,scene,renderer,camera,player,rivals,o
    return {loaded:this.state==='loaded',weather:this.weather,wetness:this.wetness,quality:this.quality,actualQuality:this.actualQuality,
     graphicsScale:this.qualityState.scale,pitRequested:!!c?.pitRequested,pitPhase:c?.pitPhase??null,pitProgress:c?.pitProgress??0,
     serviceTime:c?.serviceRemaining??c?.pitTimer??0,trackLength:this.track?.length??0,simTime:this.simTime,
-    drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,sceneStats:this.visual?.stats??{},
+    drawCalls:mainView.calls,triangles:mainView.triangles,sceneStats:this.visual?.stats??{},
     fuel:c?.fuel??100,tireWear:c?.tireWear??100,damage:c?.damage??0,
     cars:this.race?.cars.map(car=>({x:car.x,y:car.y,z:car.z,yaw:car.yaw,speed:car.speed,steer:car.steer,collisionCount:car.collisionCount,routeProgress:car.routeProgress,lane:car.lane,lap:car.lap,pitMode:!!car.pitMode,pitPhase:car.pitPhase,pitRequested:car.pitRequested,fuel:car.fuel,tireWear:car.tireWear,damage:car.damage}))??[]};
   },

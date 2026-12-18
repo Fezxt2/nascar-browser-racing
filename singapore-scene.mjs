@@ -7,9 +7,9 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrap = value => ((value % 1) + 1) % 1;
 const TAU = Math.PI * 2;
 const QUALITY = {
-  low: { rain: 420, spray: 12, crowd: 360, splashes: 90 },
-  balanced: { rain: 1000, spray: 24, crowd: 800, splashes: 200 },
-  high: { rain: 1800, spray: 36, crowd: 1200, splashes: 320 }
+  low: { rain: 1100, spray: 12, crowd: 360 },
+  balanced: { rain: 2100, spray: 24, crowd: 800 },
+  high: { rain: 3200, spray: 36, crowd: 1200 }
 };
 function randomSequence(seed = 73691) {
   let state = seed >>> 0;
@@ -1063,7 +1063,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
     ].join('\n')
   }));
   const sky = mesh(new THREE.SphereGeometry(1650, 28, 16), skyMaterial, 'SG_Storm_Sky');
-  sky.renderOrder = -100; sky.frustumCulled = false;
+  sky.userData.skipRain = true; sky.renderOrder = -100; sky.frustumCulled = false;
   const waterUniforms = THREE.UniformsUtils.merge([
     THREE.UniformsLib.fog,
     { uTime: { value: 0 }, uWetness: { value: wetness }, uFlash: { value: 0 } }
@@ -1103,39 +1103,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
   const water = mesh(waterGeometry, waterMaterial, 'SG_Marina_Bay');
   water.position.set(bay.x, -0.38, bay.z);
 
-  const rainGeometry = keepGeometry(new THREE.BufferGeometry());
-  const rainPositions = new Float32Array(QUALITY.high.rain * 2 * 3);
-  const rainSeeds = new Float32Array(QUALITY.high.rain * 2 * 4);
-  const rainEnds = new Float32Array(QUALITY.high.rain * 2);
-  for (let i = 0; i < QUALITY.high.rain; i++) {
-    const seed = [random(), random() * 75, random(), random()];
-    for (let end = 0; end < 2; end++) {
-      rainSeeds.set(seed, (i * 2 + end) * 4); rainEnds[i * 2 + end] = end;
-    }
-  }
-  rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-  rainGeometry.setAttribute('aSeed', new THREE.BufferAttribute(rainSeeds, 4));
-  rainGeometry.setAttribute('aEnd', new THREE.BufferAttribute(rainEnds, 1));
-  const rainUniforms = { uTime: { value: 0 }, uWetness: { value: wetness }, uOrigin: { value: new THREE.Vector3(start.x, start.y, start.z) } };
-  const rainMaterial = keepMaterial(new THREE.ShaderMaterial({
-    name: 'SG_Rain_Streaks', uniforms: rainUniforms, transparent: true, depthWrite: false,
-    vertexShader: [
-      'attribute vec4 aSeed;attribute float aEnd;',
-      'uniform float uTime;uniform float uWetness;uniform vec3 uOrigin;varying float vAlpha;',
-      'void main(){float height=mod(aSeed.y-uTime*(35.0+aSeed.w*19.0),75.0);',
-      ' vec3 p=vec3((aSeed.x-.5)*150.0,height-5.0,(aSeed.z-.5)*150.0);',
-      ' p.x+=height*.18;p.y-=aEnd*(1.0+uWetness*2.4);p.x+=aEnd*.5;',
-      ' vAlpha=(.2+aSeed.w*.27)*uWetness*(1.0-smoothstep(14.0,84.0,length(p.xz)));',
-      ' gl_Position=projectionMatrix*viewMatrix*vec4(p+uOrigin,1.0);}'
-    ].join('\n'),
-    fragmentShader: [
-      'varying float vAlpha;',
-      'void main(){gl_FragColor=vec4(.6,.78,.88,vAlpha); #include <colorspace_fragment> }'
-    ].join('\n').replace('; #include', ';\n #include').replace('fragment> }', 'fragment>\n}')
-  }));
-  const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
-  rain.name = 'SG_Rain'; rain.frustumCulled = false; rain.renderOrder = 5; group.add(rain);
-
+  // Grounded precipitation is shared with the other circuits. Keep tyre spray local.
   const sprayGeometry = keepGeometry(new THREE.BufferGeometry());
   const spraySeeds = new Float32Array(8 * QUALITY.high.spray * 4);
   const sprayPositions = new Float32Array(8 * QUALITY.high.spray * 3);
@@ -1173,31 +1141,7 @@ export function createSingaporeScene(THREE, track, options = {}) {
   }));
   const spray = new THREE.Points(sprayGeometry, sprayMaterial);
   spray.name = 'SG_Tyre_Spray'; spray.frustumCulled = false; spray.renderOrder = 4; group.add(spray);
-  const splashGeometry = keepGeometry(new THREE.BufferGeometry());
-  const splashSeeds = new Float32Array(QUALITY.high.splashes * 3);
-  for (let i = 0; i < splashSeeds.length; i++) splashSeeds[i] = random();
-  splashGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(splashSeeds.length), 3));
-  splashGeometry.setAttribute('aSeed', new THREE.BufferAttribute(splashSeeds, 3));
-  const splashUniforms = { uTime: { value: 0 }, uWetness: { value: wetness }, uOrigin: rainUniforms.uOrigin };
-  const splashMaterial = keepMaterial(new THREE.ShaderMaterial({
-    name: 'SG_Rain_Splashes', uniforms: splashUniforms, transparent: true, depthWrite: false,
-    vertexShader: [
-      'attribute vec3 aSeed;uniform float uTime;uniform float uWetness;uniform vec3 uOrigin;',
-      'varying float vAge;varying float vAlpha;',
-      'void main(){vAge=fract(aSeed.z+uTime*(.8+aSeed.x));',
-      'vec3 p=uOrigin+vec3((aSeed.x-.5)*60.0,.09,(aSeed.y-.5)*60.0);',
-      'vec4 mvPosition=viewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mvPosition;',
-      'gl_PointSize=clamp((.2+vAge*.8)*150.0/max(1.0,-mvPosition.z),1.0,12.0);vAlpha=(1.0-vAge)*uWetness*.17;}'
-    ].join('\n'),
-    fragmentShader: [
-      'varying float vAge;varying float vAlpha;',
-      'void main(){float d=length(gl_PointCoord-.5);float ring=smoothstep(.12,.23,d)*(1.0-smoothstep(.28,.46,d));',
-      'gl_FragColor=vec4(.5,.7,.8,ring*vAlpha);',
-      '#include <colorspace_fragment>', '}'
-    ].join('\n')
-  }));
-  const splashes = new THREE.Points(splashGeometry, splashMaterial);
-  splashes.name = 'SG_Road_Splashes'; splashes.frustumCulled = false; splashes.renderOrder = 3; group.add(splashes);
+
 
   // One actual headlight illuminates the drivable road; all other lamp glows are batched.
   const headlight = new THREE.SpotLight(0xd3e7f2, 1350, 115, 0.52, 0.72, 1.65);
@@ -1228,9 +1172,9 @@ export function createSingaporeScene(THREE, track, options = {}) {
   function setQuality(level) {
     quality = QUALITY[level] ? level : 'balanced';
     const settings = QUALITY[quality];
-    rainGeometry.setDrawRange(0, settings.rain * 2);
+
     sprayGeometry.setDrawRange(0, settings.spray * 8);
-    splashGeometry.setDrawRange(0, settings.splashes);
+
     crowdGeometry.setDrawRange(0, Math.min(settings.crowd, crowdPositions.length / 3));
     detailGroups.forEach(item => { item.visible = quality !== 'low'; });
     stats.quality = quality; stats.rainDrops = rainStrength > 0.01 ? settings.rain : 0;
@@ -1260,14 +1204,14 @@ export function createSingaporeScene(THREE, track, options = {}) {
     wetness = weather === 'clear' ? 0 : weather === 'storm' ? 1 : 0.72;
     rainStrength = wetness;
     stats.weather = weather; stats.wetness = wetness;
-    rain.visible = spray.visible = splashes.visible = rainStrength > 0.01;
+    spray.visible = rainStrength > 0.01;
     stats.rainDrops = rainStrength > 0.01 ? QUALITY[quality].rain : 0;
     roadMaterial.roughness = 0.81 - wetness * 0.64;
     roadMaterial.metalness = 0.05 + wetness * 0.28;
     roadMaterial.envMapIntensity = 0.35 + wetness * 1.05;
     reflectionMaterial.opacity = 0.035 + wetness * 0.19;
     skyUniforms.uWetness.value = waterUniforms.uWetness.value = wetness;
-    rainUniforms.uWetness.value = sprayUniforms.uWetness.value = splashUniforms.uWetness.value = rainStrength;
+    sprayUniforms.uWetness.value = rainStrength;
   }
   function update(dt, context = {}) {
     if (disposed) return;
@@ -1285,8 +1229,8 @@ export function createSingaporeScene(THREE, track, options = {}) {
     updateLandscapeLod(px, pz);
     const yaw = Number.isFinite(player.yaw) ? player.yaw : Math.atan2(start.dx, start.dz);
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
-    rainUniforms.uOrigin.value.set(px, py, pz);
-    rainUniforms.uTime.value = sprayUniforms.uTime.value = splashUniforms.uTime.value = elapsed;
+
+    sprayUniforms.uTime.value = elapsed;
     skyUniforms.uTime.value = waterUniforms.uTime.value = elapsed;
     const cycle = elapsed % 23;
     const lightning = weather === 'storm' && ((cycle > 18.42 && cycle < 18.52) || (cycle > 18.7 && cycle < 18.77)) ? 0.72 : 0;

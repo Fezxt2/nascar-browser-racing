@@ -12,6 +12,7 @@ let count=0;for(let i=0;i<1000;i++){let u=i/1000,b=rbrRoad.bounds(u);if(!rbrOver
 const make=()=>({routeProgress:-.008,lane:0,speed:0,damage:0,lap:-1,pitMode:false,hitCooldown:0,wallCooldown:0,think:0,baseSpeed:80,laneTarget:0});
 const player=make(),rivals=Array.from({length:7},(_,i)=>({...make(),routeProgress:-.035-i*32/rbrTrackLength,lane:i%2===0?-1.5:1.5,laneTarget:i%2===0?-1.5:1.5,baseSpeed:76+i%4*4}));
 let selectedRaceMode='race',selectedDifficulty='easy',selectedGearbox='auto',cautionTimer=0,rbrCollisionCount=0,pitRequested=false,currentGear=1;
+const dayWet=0,updateDayWeather=()=>{}; // Isolated dry physics run without WebGL.
 const difficultySettings={easy:{noDamage:true}},THREE={MathUtils:{clamp:(x,l,h)=>Math.min(h,Math.max(l,x)),lerp:(a,b,t)=>a+(b-a)*t}};
 const $=()=>({textContent:''}),effect=()=>{},pos=()=>{},updateVehicleWear=()=>{},updateRaceControl=()=>{},updateHUD=()=>{},playerSpeedFactor=()=>.72,GEAR_POWER=[0,1.42,1.18,1,.86,.74],REDLINE_RPM=8100;
 const getRbrGearLimit=(g=currentGear)=>effectiveGearLimit(92*(1-player.damage/130),[0,.23,.42,.61,.8,1][g],playerSpeedFactor(),false),getEngineRPM=()=>900+7200*player.speed/getRbrGearLimit();

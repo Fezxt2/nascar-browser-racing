@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 292">
+ <defs>
+  <linearGradient id="body" x2="0" y2="1">
+   <stop stop-color="#ff9960"/><stop offset=".14" stop-color="#b51419"/><stop offset=".32" stop-color="#fa402c"/><stop offset=".45" stop-color="#ff6841"/><stop offset=".48" stop-color="#ff3324"/><stop offset=".86" stop-color="#bc0819"/><stop offset="1" stop-color="#54071a"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" x2=".8" y2="1"><stop stop-color="#9db7cd"/><stop offset=".4" stop-color="#314355"/><stop offset="1" stop-color="#0a0f1a"/></linearGradient>
+  <radialGradient id="tire"><stop stop-color="#181e28"/><stop offset=".68" stop-color="#020309"/><stop offset=".7" stop-color="#252833"/><stop offset="1" stop-color="#03040a"/></radialGradient>
+  <path id="spoke" d="M-5-5L-10-38H-3L3-7Z" fill="#667588" stroke="#19232e" stroke-width="2"/>
+  <g id="triple"><use href="#spoke"/><use href="#spoke" transform="rotate(30)"/><use href="#spoke" transform="rotate(60)"/></g>
+  <g id="wheel">
+   <circle r="65" fill="url(#tire)" stroke="#15171c" stroke-width="3"/>
+   <circle r="43" fill="#12151b" stroke="#5f6b77" stroke-width="3"/>
+   <circle r="31" fill="none" stroke="#363b42" stroke-width="8"/>
+   <path fill="none" stroke="#efbd37" stroke-width="4" d="M-42-34Q0-75 42-34M-42 34Q0 75 42 34"/>
+   <use href="#triple"/><use href="#triple" transform="rotate(90)"/><use href="#triple" transform="rotate(180)"/><use href="#triple" transform="rotate(270)"/>
+   <circle r="12" fill="#0b1019" stroke="#99a5af" stroke-width="3"/><circle r="5" fill="#6d7580"/>
+  </g>
+ </defs>
+ <ellipse cx="448" cy="257" rx="435" ry="24" opacity=".64"/>
+ <path fill="#0a0c11" d="M45 214L20 74H56L84 104 654 131 821 156 870 251H132Z"/>
+ <path fill="url(#body)" stroke="#ff7751" stroke-width="2" d="M46 99L166 91Q210 81 314 38Q339 27 485 32Q520 32 553 50L644 106Q753 116 826 136L865 166 880 230 875 246 781 245Q797 135 718 137Q638 138 651 245H250Q259 137 180 136Q110 137 110 230L53 216 36 135Z"/>
+ <path fill="#111724" d="M42 116L299 119 549 242H254L251 210Q246 100 123 151L44 143Z"/>
+ <path fill="#ffcf37" d="M43 127L289 120 499 233 327 191 240 138 46 133ZM258 234L630 224 644 233H259Z"/>
+ <path fill="url(#glass)" stroke="#100f1b" stroke-width="6" d="M218 98L324 46Q346 37 478 42L509 48 614 108Z"/>
+ <path fill="#111923" d="M345 43L359 44 340 102H318ZM474 43L498 45 571 109 548 108Z"/>
+ <path fill="#fff" opacity=".19" d="M345 46L482 46 535 89 370 76ZM243 92L324 54 301 91Z"/>
+ <path fill="none" stroke="#111825" stroke-width="4" d="M372 48L445 102M452 49L394 103M379 53L366 103"/>
+ <path stroke="#ffbb80" stroke-width="3" fill="none" d="M75 102L643 114 815 138M555 135L685 134"/>
+ <path fill="#0c101b" d="M782 139L834 146 859 168 813 164ZM814 192L871 190 877 227 812 227Z"/>
+ <path fill="#d3f5ff" d="M792 144L833 150 850 163 818 158Z"/>
+ <path fill="#10141f" d="M23 72H61L70 104H46ZM247 242H653V253H247ZM783 241H888L891 253H782Z"/>
+ <path fill="#ffcf37" d="M773 231H878L882 240H780Z"/>
+ <path fill="#540e1a" d="M41 121L108 120 89 140 43 141Z"/>
+ <path fill="none" stroke="#feeee2" stroke-width="4" d="M47 123H95M47 131H84"/>
+ <g transform="skewX(-14)" font-family="Arial,sans-serif" font-weight="1000">
+  <text x="413" y="222" font-size="147" letter-spacing="-10" fill="#ffce32" stroke="#13151b" stroke-width="15" paint-order="stroke">24</text>
+  <text x="413" y="218" font-size="147" letter-spacing="-10" fill="white" stroke="#10131b" stroke-width="6" paint-order="stroke">24</text>
+  <text x="604" y="185" font-size="36" fill="white" letter-spacing="-2">NBR</text>
+  <text x="611" y="200" font-size="12" fill="#ffcf37" letter-spacing="1">RACING</text>
+ </g>
+ <path fill="#f5f5f8" d="M273 150H341L344 156H275ZM281 163H334V167H282ZM284 175H315V182H285Z"/>
+ <use href="#wheel" x="180" y="205"/><use href="#wheel" x="717" y="205"/>
+</svg>

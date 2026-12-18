@@ -1,4 +1,5 @@
 import {loadMonacoTrack,MODEL_SCALE} from './monaco-track.mjs';
+import {asphalt} from './scenery.mjs';
 import {createMonacoRace} from './monaco-race.mjs';
 const FIELDS=['speed','routeProgress','lane','lap','fuel','tireWear','damage','pitMode','pitPhase','pitProgress'];
 const ASSET_SHA='3b002b52b0f43252659372a8f0bae101cdcfa96183cdc44d4b90cbe646fd89b8';
@@ -41,18 +42,11 @@ export function createMonacoGame({THREE,scene,renderer,camera,player,rivals,sun,
    if(hits(near,origin,dir,len).some(h=>h.face&&h.distance>.002&&vertical(h)))return true;
   }return false
  }
- let rain=null,model=null;
- function createRain(){
-  const count=innerWidth<900?850:1600,buf=new Float32Array(count*6),drops=new Float32Array(count*3);
-  const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.BufferAttribute(buf,3).setUsage(THREE.DynamicDrawUsage));
-  for(let i=0;i<count;i++){drops[i*3]=(Math.random()-.5)*105;drops[i*3+1]=Math.random()*65;drops[i*3+2]=(Math.random()-.5)*105}
-  const mesh=new THREE.LineSegments(geom,new THREE.LineBasicMaterial({color:0xa3d8ff,transparent:true,opacity:.35,depthWrite:false}));mesh.frustumCulled=false;mesh.visible=false;root.add(mesh);
-  return {mesh,geom,buf,drops,count}
- }
+ let model=null;
  function clearModel(){
   if(model){const g=new Set(),m=new Set(),t=new Set();model.traverse(o=>{if(o.geometry)g.add(o.geometry);for(const mat of Array.isArray(o.material)?o.material:[o.material])if(mat){m.add(mat);for(const val of Object.values(mat))if(val?.isTexture)t.add(val)}});
    for(const geo of g){geo.disposeBoundsTree?.();geo.boundsTree=null;geo.dispose()}for(const mat of m)mat.dispose();for(const tex of t){tex.dispose();tex.image?.close?.()}root.remove(model);model=null}
-  road.length=0;walls.length=0;if(rain){root.remove(rain.mesh);rain.geom.dispose();rain.mesh.material.dispose();rain=null}
+  road.length=0;walls.length=0;
  }
  async function loadBytes(file){
   if(file)return file.arrayBuffer();
@@ -80,14 +74,14 @@ export function createMonacoGame({THREE,scene,renderer,camera,player,rivals,sun,
       const isRoad=names.includes('tex_11400'),isWall=names.some(n=>WALLS.has(n));if(!isRoad&&!isWall)return;
       const p=proxy(o);
       if(bvh)try{if(!o.geometry.boundsTree)bvh.computeBoundsTree.call(o.geometry,{indirect:true});p.raycast=bvh.acceleratedRaycast}catch(e){console.warn('Monaco mesh BVH fallback',e)}
-      if(isRoad)road.push(p);if(isWall)walls.push(p);
+      if(isRoad){road.push(p);for(const m of [o.material].flat())if(m.name==='tex_11400')asphalt(m)}if(isWall)walls.push(p);
      });
      if(!road.length)throw Error('Road material missing from Monaco GLB');
      // Validate alignment in world coordinates before enabling gameplay.
      for(let i=0;i<track.n;i+=19){const p=track.sample(i/track.n);if(!Number.isFinite(groundAt(p.x,p.y,p.z)))throw Error('Monaco route and model are not aligned at sample '+i)}
      track.groundAt=groundAt;track.hitWall=hitWall;this.track=track;
      this.race=createMonacoRace(track,{difficulty:'easy',wetness:this.wetness,carCount:8});
-     rain=createRain();if(file)this.file=file;this.state='loaded';root.visible=this.active;
+     if(file)this.file=file;this.state='loaded';root.visible=this.active;
      if(this.active){this.sync();hosts.forEach(h=>this.position(h));this.drawMinimap()}
      onHint('Monaco ready · 3D road · 8 cars · NO PIT STOP');return true;
     }catch(error){clearModel();this.track=null;this.race=null;this.state='error';console.error('Monaco load failed',error);onHint(error.message+' · choose the original Monaco GLB below');return false}
@@ -108,10 +102,7 @@ export function createMonacoGame({THREE,scene,renderer,camera,player,rivals,sun,
   step(dt,input){if(!this.race)return;this.time+=dt;if(this.weather==='dynamic'){const target=Math.sin(this.time/35)>.32?1:0;this.wetness+=Math.max(-dt*.12,Math.min(dt*.12,target-this.wetness));this.race.setOptions({wetness:this.wetness})}this.race.step(dt,input);this.sync();hosts.forEach(h=>this.position(h))},
   setWeather(mode){this.weather=['clear','rain','dynamic'].includes(mode)?mode:'clear';this.wetness=mode==='rain'?1:0;this.race?.setOptions({wetness:this.wetness});if(this.active)this.applyWeather()},
   applyWeather(){const wet=this.wetness;scene.background.setRGB(.61-.40*wet,.77-.46*wet,.87-.48*wet);scene.fog.color.copy(scene.background);scene.fog.near=500-270*wet;scene.fog.far=1800-950*wet;sun.intensity=2-1.35*wet;hemisphere.intensity=2-.75*wet;const label=document.getElementById('monacoConditions');if(label)label.textContent=(wet>.15?'RAIN / WET ROAD':'CLEAR / DRY ROAD')+' · NO PIT'},
-  frame(dt,{paused=false}={}){if(!this.active||!this.race||!rain)return;this.applyWeather();rain.mesh.visible=this.wetness>.04;
-   if(rain.mesh.visible){rain.mesh.material.opacity=.43*this.wetness;rain.mesh.position.copy(player.mesh.position);const p=rain.drops,b=rain.buf;
-    for(let i=0;i<rain.count;i++){const j=i*3,k=i*6;if(!paused){p[j]+=.9*dt;p[j+1]-=dt*(30+i%9);if(p[j+1]<-4){p[j]=(Math.random()-.5)*105;p[j+1]=60+Math.random()*5;p[j+2]=(Math.random()-.5)*105}}b[k]=p[j];b[k+1]=p[j+1];b[k+2]=p[j+2];b[k+3]=p[j]-.25;b[k+4]=p[j+1]+1.7;b[k+5]=p[j+2]-.2}
-    rain.geom.attributes.position.needsUpdate=true}
+  frame(dt,{paused=false}={}){if(!this.active||!this.race||paused)return;this.applyWeather();
    this.miniTime+=dt;if(this.miniTime>.12){this.miniTime=0;this.drawMinimap()}
   },
   drawMinimap(){if(!this.track||!this.race)return;const canvas=document.getElementById('monacoMinimap'),ctx=canvas?.getContext('2d');if(!ctx)return;const b=this.track.bounds,w=canvas.width,h=canvas.height,s=Math.min((w-24)/(b.maxX-b.minX),(h-24)/(b.maxZ-b.minZ)),ox=(w-(b.maxX-b.minX)*s)/2,oz=(h-(b.maxZ-b.minZ)*s)/2,xy=(x,z)=>[ox+(x-b.minX)*s,oz+(z-b.minZ)*s];ctx.clearRect(0,0,w,h);ctx.beginPath();for(let i=0;i<=240;i++){const p=this.track.sample(i/240),[x,y]=xy(p.x,p.z);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.strokeStyle='#243b50';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#7ee7ff';ctx.lineWidth=2;ctx.stroke();const p=this.track.sample(0),[sx,sy]=xy(p.x,p.z);ctx.fillStyle='#fff';ctx.fillRect(sx-3,sy-1,6,2);for(let i=this.race.cars.length-1;i>=0;i--){const c=this.race.cars[i],[x,y]=xy(c.x,c.z);ctx.beginPath();ctx.arc(x,y,i?2.4:3.6,0,Math.PI*2);ctx.fillStyle=COLORS[i];ctx.fill()}},
