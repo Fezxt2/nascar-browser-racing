@@ -51,6 +51,11 @@ jobs:
           cat /tmp/nbr-pages-server.log
           exit 1
 
+      - name: Test career progression and racing settings
+        run: |
+          node scripts/test-season.mjs
+          node scripts/smoke-test-season.mjs
+
       - name: Test shared simulation primitives
         run: node test-game-core.mjs
 
