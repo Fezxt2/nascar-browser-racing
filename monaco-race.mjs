@@ -264,7 +264,7 @@ export function createMonacoRace(track, initialOptions = {}) {
     for (let index = 1; index < cars.length; index++) {
       const other = cars[index];
       if (other.pitMode) continue;
-      const gap = track.gap(player.routeProgress, other.routeProgress), side = player.lane - other.lane;
+      const gap = track.gap(player.routeProgress, other.routeProgress);
       const body=c=>({x:c.x,y:c.y,z:c.z,dx:Math.sin(c.yaw),dz:Math.cos(c.yaw)});
       if (!bodyOverlap(body(player),body(other),HALF_WIDTH,HALF_LENGTH)) continue;
       if (player.hitCooldown <= 0) {
@@ -274,8 +274,9 @@ export function createMonacoRace(track, initialOptions = {}) {
       }
       if (gap < 0) {
         // The following bot yields to a reversing or suddenly braking player.
-        const progress = player.routeProgress - SAFE_LENGTH / track.length;
-        other.routeProgress += Math.min(0,track.gap(other.routeProgress,progress));
+        // gap is in metres. Apply only the missing clearance on the bot's own lap.
+        other.routeProgress -= Math.max(0, SAFE_LENGTH + gap) / track.length;
+        other.lane = track.safeLane(other.routeProgress, other.lane, HALF_WIDTH + WALL_MARGIN);
         other.speed = Math.min(other.speed, player.speed);
         setPose(other, track.sample(other.routeProgress, other.lane));
         other.vx = Math.sin(other.yaw) * other.speed; other.vz = Math.cos(other.yaw) * other.speed;

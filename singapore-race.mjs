@@ -357,7 +357,7 @@ export function createSingaporeRace(track, initialOptions = {}) {
     for (let index = 1; index < cars.length; index++) {
       const other = cars[index];
       if (other.pitMode) continue;
-      const gap = track.gap(player.routeProgress, other.routeProgress), side = player.lane - other.lane;
+      const gap = track.gap(player.routeProgress, other.routeProgress);
       const body=c=>({x:c.x,y:c.y,z:c.z,dx:Math.sin(c.yaw),dz:Math.cos(c.yaw)});
       if (!bodyOverlap(body(player),body(other),HALF_WIDTH,HALF_LENGTH)) continue;
       if (player.hitCooldown <= 0) {
@@ -367,17 +367,18 @@ export function createSingaporeRace(track, initialOptions = {}) {
       }
       if (gap < 0) {
         // The following bot yields to a reversing or suddenly braking player.
-        const progress = player.routeProgress - SAFE_LENGTH / track.length;
-        other.routeProgress = Math.min(other.routeProgress, progress);
+        // gap is in metres. Apply only the missing clearance on the bot's own lap.
+        other.routeProgress -= Math.max(0, SAFE_LENGTH + gap) / track.length;
         other.speed = Math.min(other.speed, player.speed);
         setPose(other, track.sample(other.routeProgress, other.lane));
         other.vx = Math.sin(other.yaw) * other.speed; other.vz = Math.cos(other.yaw) * other.speed;
       } else {
         const ratio = Math.min(1, Math.max(0, other.speed - 1) / Math.max(1, player.speed));
         player.vx *= ratio; player.vz *= ratio; player.speed = Math.hypot(player.vx, player.vz);
-        const separated = track.sample(other.routeProgress - 9 / track.length, player.lane);
+        const separatedProgress = player.routeProgress + (gap - 9) / track.length;
+        const separated = track.sample(separatedProgress, player.lane);
         player.x = separated.x; player.y = separated.y; player.z = separated.z;
-        player.routeProgress = other.routeProgress - 9 / track.length;
+        player.routeProgress = separatedProgress;
       }
     }
   }
