@@ -13,7 +13,10 @@ async function prepare(options){
  return page
 }
 async function start(page,map){
- await page.selectOption('#mapSelect',map);
+ assert.equal(await page.locator('#mapSelect option[value="night"]').count(),0);
+ await page.selectOption('#mapSelect','day');
+ await page.click('[data-time="'+map+'"]');
+ assert.equal(await page.getAttribute('[data-time="'+map+'"]','aria-pressed'),'true');
  await page.click('#startRace');
  await page.waitForFunction(()=>window.__NBR_TEST__().go,null,{timeout:90000});
 }

@@ -135,20 +135,20 @@ try {
   const laneBeforeSteering = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.down('a');
   try {
-    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane > before + 0.02; }, laneBeforeSteering, { timeout: 180000 });
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane < before - 0.02; }, laneBeforeSteering, { timeout: 180000 });
   } finally { await page.keyboard.up('a'); }
   const laneAfterA = await page.evaluate(() => window.__NBR_TEST__?.().lane);
-  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA <= laneBeforeSteering + 0.02) {
-    throw new Error('A must move the player toward the left side (increasing lane): before=' + laneBeforeSteering + ', after=' + laneAfterA);
+  if (typeof laneBeforeSteering !== 'number' || typeof laneAfterA !== 'number' || laneAfterA >= laneBeforeSteering - 0.02) {
+    throw new Error('A must move the player toward the left side (decreasing lane): before=' + laneBeforeSteering + ', after=' + laneAfterA);
   }
   await page.keyboard.down('d');
   try {
-    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane < before - 0.02; }, laneAfterA, { timeout: 180000 });
+    await page.waitForFunction(before => { const lane=window.__NBR_TEST__?.().lane; return typeof lane==='number' && lane > before + 0.02; }, laneAfterA, { timeout: 180000 });
   } finally { await page.keyboard.up('d'); }
   const laneAfterD = await page.evaluate(() => window.__NBR_TEST__?.().lane);
   await page.keyboard.up('w');
-  if (typeof laneAfterD !== 'number' || laneAfterD >= laneAfterA - 0.02) {
-    throw new Error('D must move the player toward the right side (decreasing lane): afterA=' + laneAfterA + ', afterD=' + laneAfterD);
+  if (typeof laneAfterD !== 'number' || laneAfterD <= laneAfterA + 0.02) {
+    throw new Error('D must move the player toward the right side (increasing lane): afterA=' + laneAfterA + ', afterD=' + laneAfterD);
   }
   if (Math.abs(laneAfterA) > 1.5 || Math.abs(laneAfterD) > 1.5) {
     throw new Error('Player lane exceeded the safe asphalt envelope: A=' + laneAfterA + ', D=' + laneAfterD);
