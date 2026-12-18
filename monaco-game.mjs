@@ -68,11 +68,11 @@ export function createMonacoGame({THREE,scene,renderer,camera,player,rivals,sun,
   async load(file){
    if(this.state==='loaded'&&!file)return true;
    if(this.promise)return this.promise;
-   if(file)this.file=file;
+   // Remember only a validated import so Retry can still load the hosted GLB.
    this.state='loading';onHint('Monaco · loading real GLB and measured road…');
    this.promise=(async()=>{
     try{
-     const [track,bytes,{GLTFLoader}]=await Promise.all([loadMonacoTrack(),loadBytes(this.file),import('./vendor/examples/jsm/loaders/GLTFLoader.js')]);
+     const [track,bytes,{GLTFLoader}]=await Promise.all([loadMonacoTrack(),loadBytes(file||this.file),import('./vendor/examples/jsm/loaders/GLTFLoader.js')]);
      await checkAsset(bytes);const gltf=await new GLTFLoader().parseAsync(bytes,new URL('./assets/',import.meta.url).href);
      clearModel();model=gltf.scene;model.scale.setScalar(MODEL_SCALE);root.add(model);root.updateMatrixWorld(true);
      let bvh;try{bvh=await import('./vendor/bvh/utils/ExtensionUtilities.js')}catch(e){console.warn('Monaco BVH unavailable',e)}
@@ -87,7 +87,7 @@ export function createMonacoGame({THREE,scene,renderer,camera,player,rivals,sun,
      for(let i=0;i<track.n;i+=19){const p=track.sample(i/track.n);if(!Number.isFinite(groundAt(p.x,p.y,p.z)))throw Error('Monaco route and model are not aligned at sample '+i)}
      track.groundAt=groundAt;track.hitWall=hitWall;this.track=track;
      this.race=createMonacoRace(track,{difficulty:'easy',wetness:this.wetness,carCount:8});
-     rain=createRain();this.state='loaded';root.visible=this.active;
+     rain=createRain();if(file)this.file=file;this.state='loaded';root.visible=this.active;
      if(this.active){this.sync();hosts.forEach(h=>this.position(h));this.drawMinimap()}
      onHint('Monaco ready · 3D road · 8 cars · NO PIT STOP');return true;
     }catch(error){clearModel();this.track=null;this.race=null;this.state='error';console.error('Monaco load failed',error);onHint(error.message+' · choose the original Monaco GLB below');return false}

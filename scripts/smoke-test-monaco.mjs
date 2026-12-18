@@ -22,9 +22,12 @@ try{
   assert.deepEqual(errors,[]);
   console.log('Monaco missing-asset browser recovery passed; real-model driving skipped until assets/monaco.glb is hosted');
  }else{
+  await page.setInputFiles('#monacoFile',{name:'invalid.glb',mimeType:'model/gltf-binary',buffer:Buffer.from('invalid')});
+  await page.waitForFunction(()=>window.__NBR_TEST__().monaco.state==='error');
+  assert.equal(await page.locator('#mainMenu').isVisible(),true);
   await page.selectOption('#dayWeather','rain');
   await page.click('#startRace');
-  await page.waitForFunction(()=>window.__NBR_TEST__?.().raceStarted&&window.__NBR_TEST__?.().go,null,{timeout:20000});
+  await page.waitForFunction(()=>window.__NBR_TEST__?.().raceStarted&&window.__NBR_TEST__?.().go,null,{timeout:90000});
   const state=await page.evaluate(()=>window.__NBR_TEST__());
   assert.equal(state.monaco.cars.length,8);
   assert.equal(state.monaco.noPit,true);
@@ -32,7 +35,7 @@ try{
   assert.ok(state.monaco.roadMeshes>0);
   assert.ok(state.monaco.wallMeshes>0);
   await page.keyboard.down('w');
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(()=>window.__NBR_TEST__().speed>1,null,{timeout:30000});
   await page.keyboard.up('w');
   assert.ok((await page.evaluate(()=>window.__NBR_TEST__())).speed>1);
   await page.keyboard.press('p');

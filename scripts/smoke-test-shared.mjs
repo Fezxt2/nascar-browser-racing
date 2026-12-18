@@ -43,6 +43,15 @@ try{
   await desktop.waitForTimeout(300);
   assert.equal((await state(desktop)).clock,exited.clock);
  }
+ await desktop.addInitScript(()=>{
+  Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Storage denied','SecurityError')}});
+ });
+ await desktop.reload({waitUntil:'domcontentloaded'});
+ await desktop.waitForFunction(()=>typeof window.__NBR_TEST__==='function');
+ await desktop.selectOption('#raceModeSelect','qualifying');
+ await desktop.click('#startRace');
+ await desktop.waitForFunction(()=>window.__NBR_TEST__().raceStarted);
+ assert.equal(await desktop.locator('#pos').textContent(),'POS 1/1');
  await desktop.close();
  const mobile=await prepare({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  assert(await mobile.locator('#rotatePrompt').isVisible());
@@ -55,6 +64,13 @@ try{
  assert.deepEqual((await state(mobile)).inputs,{gas:true,left:true,right:false,brake:false});
  await pointer('left','pointerup',12);assert((await state(mobile)).inputs.gas);assert(!(await state(mobile)).inputs.left);
  await pointer('gas','pointercancel',11);assert(!(await state(mobile)).inputs.gas);
+ // Chromium cannot resize a fullscreen window. Simulate a device that
+ // leaves fullscreen before rotating and retain both orientation checks.
+ await mobile.evaluate(async()=>{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  screen.orientation?.unlock?.();
+ });
+ await mobile.waitForFunction(()=>!document.fullscreenElement);
  await mobile.setViewportSize({width:390,height:844});
  await mobile.waitForFunction(()=>window.__NBR_TEST__().mobilePortrait);
  const before=(await state(mobile)).clock;await mobile.waitForTimeout(500);

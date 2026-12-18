@@ -58,6 +58,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: node test-redbull.mjs
 
+      - name: Test contact with lapped traffic
+        if: ${{ !cancelled() }}
+        run: node scripts/test-traffic-progress.mjs
+
+      - name: Test Seattle throttle, braking and reverse
+        if: ${{ !cancelled() }}
+        run: node scripts/test-seattle-driving.mjs
+
+      - name: Test Daytona, mobile rotation and controls
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-test-shared.mjs
+
       - name: Test Monaco auto-loading and no-pit controls
         if: ${{ !cancelled() }}
         run: node scripts/smoke-test-monaco.mjs
