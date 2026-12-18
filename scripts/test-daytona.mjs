@@ -84,6 +84,26 @@ const field=n=>{const cars=Array.from({length:n},(_,i)=>({baseSpeed:76+((i+3)%4)
   close(p.distance,LAP+ENTRY);close(p.lane,PIT_LANE);
   assert.deepEqual([p.fuel,p.tireWear,p.damage,p.pitMode],[100,100,0,false]);
 }
+// A follower at the minimum following distance used to veto every move
+// toward the pits. The same input must still reject actual side contact.
+{
+  const [p,r]=field(2);
+  Object.assign(p,{distance:LAP-ENTRY-105,speed:54,lane:-1.72});
+  Object.assign(r,{distance:p.distance-4.7,speed:54,lane:-2,laneTarget:-2,think:10});
+  const request={...options,pitRequested:true};
+  stepField([p,r],STEP,request);
+  assert(p.lane< -1.72,'a queue behind the player must allow pit entry');
+  for(let i=0;i<240&&!p.pitMode;i++){
+    p.speed=Math.min(p.speed+.45,65);
+    stepField([p,r],STEP,request);
+  }
+  assert(p.pitMode&&p.pitPhase==='in');
+  grid([p,r]);
+  Object.assign(p,{distance:360,speed:40,lane:0});
+  Object.assign(r,{distance:360,speed:40,lane:-2.6,laneTarget:-2.6,think:10});
+  assert(stepField([p,r],STEP,{...options,steer:1}).contact);
+  close(p.lane,0);
+}
 // Simultaneous pit exit and traffic on the inside lane.
 {
   const [p,r]=field(2);

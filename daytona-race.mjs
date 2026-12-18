@@ -1,6 +1,9 @@
 import {chooseLane,clamp,PIT_SERVICE_SECONDS,serviceVehicle} from './game-core.mjs';
 import {LAP,gap,advance,lapMetres,ENTRY,LIMIT,PIT_TRAVEL,PIT_LANE,accessLane,boxAt,pitProgress,pitOffset,pitSurface,surface} from './daytona-track.mjs';
 
+// The same longitudinal clearance governs following and lateral movement.
+// A bumper-to-bumper queue must still let the lead car turn into the pits.
+const clearance=4.7;
 export function grid(cars){
   cars.forEach((car,index)=>{
     const distance=-24-13*Math.floor(index/2)-(index%2)*2.5;
@@ -111,7 +114,7 @@ export function stepField(cars,dt,options){
     for(const o of cars){
       if(o===c)continue;
       const d=gap(c,o),otherLane=racingLane(o);
-      if(Math.abs(d)<5.1&&Math.abs(otherLane-lane)<2.6&&Math.abs(otherLane-lane)<Math.abs(otherLane-c.lane)){
+      if(Math.abs(d)<clearance-1e-6&&Math.abs(otherLane-lane)<2.6&&Math.abs(otherLane-lane)<Math.abs(otherLane-c.lane)){
         lane=c.lane;
         if(human&&c.hitCooldown<=0){contact=true;c.hitCooldown=.65;if(!noDamage)c.damage=Math.min(100,c.damage+2)}
       }
@@ -122,8 +125,8 @@ export function stepField(cars,dt,options){
     for(const o of cars){
       if(o===c||Math.abs(racingLane(o)-lane)>=2.6)continue;
       const d=gap(c,o);
-      if(d>0&&d<ds+4.7){
-        ds=Math.max(0,d-4.7);
+      if(d>0&&d<ds+clearance){
+        ds=Math.max(0,d-clearance);
         if(c.speed>o.speed+3&&c.hitCooldown<=0){
           if(human||o===cars[0])contact=true;
           if(!noDamage)for(const car of [c,o])car.damage=Math.min(100,car.damage+3);
