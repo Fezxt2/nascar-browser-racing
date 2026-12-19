@@ -187,3 +187,35 @@
   #mainMenu #tour button:not(:disabled):hover,#mainMenu #tour button:not(:disabled):active,
   #mainMenu #tour button:not(:disabled):hover svg {transform:none}
 }
+
+
+/* Motorsport pedal and paddle controls: keep existing input IDs and hit areas. */
+.touch #gas,.touch #brake,.touch #gearDown,.touch #gearUp {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-width:clamp(40px,7.5vw,70px);height:clamp(48px,17dvh,82px);
+  padding:5px 4px;border:1px solid #8393a3;border-radius:9px;
+  color:#f8fafc;font:900 clamp(9px,1.5vw,12px)/1 Arial,sans-serif;
+  letter-spacing:.06em;text-shadow:0 1px 3px #000;
+  box-shadow:inset 0 1px 0 #ffffff45,inset 0 -4px 0 #0005,0 4px 10px #0007;
+  -webkit-tap-highlight-color:transparent;user-select:none;
+}
+.touch #gas {background:linear-gradient(155deg,#26664f,#102e25 65%,#091b16);border-color:#63c9a1}
+.touch #brake {background:linear-gradient(155deg,#883d40,#40191e 65%,#240d12);border-color:#ed8589}
+.touch #gearDown,.touch #gearUp {background:linear-gradient(155deg,#46566a,#1b2634 65%,#101720);border-color:#a6b4c4;color:#ffe29a}
+.touch #gas::before,.touch #brake::before {
+  content:"";display:block;width:64%;height:38%;border:1px solid #ffffff50;border-radius:4px;
+  background:repeating-linear-gradient(0deg,#0005 0 3px,#ffffff45 3px 5px,#ffffff0c 5px 8px);
+}
+.touch #gearDown::before,.touch #gearUp::before {
+  content:"";width:12px;height:12px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;
+  transform:rotate(45deg);margin-bottom:4px;
+}
+.touch #gearUp::before {transform:rotate(225deg);margin-top:5px;margin-bottom:0}
+.touch #gas:active,.touch #brake:active,.touch #gearDown:active,.touch #gearUp:active {
+  transform:translateY(2px);filter:brightness(1.35);box-shadow:inset 0 2px 8px #0009,0 0 12px #ffffff22;
+}
+.touch #gas:focus-visible,.touch #brake:focus-visible,.touch #gearDown:focus-visible,.touch #gearUp:focus-visible {outline:2px solid #ffcf37;outline-offset:2px}
+@media(max-width:590px) and (orientation:portrait) {
+  .touch #gas,.touch #brake,.touch #gearDown,.touch #gearUp {min-width:35px;width:clamp(35px,10vw,55px);height:52px;font-size:9px;letter-spacing:0}
+}
