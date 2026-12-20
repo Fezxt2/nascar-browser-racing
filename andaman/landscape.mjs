@@ -37,9 +37,14 @@ export function terrain(scene){
    const p=refs[index[k]],s=index[k]*10;
    const side=(z-p.z)*p.dx-(x-p.x)*p.dz;
    const base=p.y+(x-p.x)*p.slopeX+(z-p.z)*p.slopeZ;
-   const sea=windowAt(s,14000,21800,650)*smooth(0,25,-side);
+   const sea=windowAt(s,14800,21800,650)*smooth(0,25,-side);
    const dry=mix(base-.55,base-1+(f*26+r*7)*smooth(0,120,d),smooth(22,85,d));
    y=mix(mix(dry,y,smooth(65,189,d)),-12,sea*smooth(22,138,d)*(1-smooth(142,189,d)));
+   // Follow a hillside with the inland ridge on the left and an open right shoulder.
+   const pass=windowAt(s,11200,15700,750)*(1-smooth(112,189,d));
+   const relief=side<0?(78+44*f+15*r):-(74+25*f+10*r);
+   const slope=base-.55+relief*smooth(26,120,d);
+   y=mix(y,Math.max(4,slope),pass);
    y=mix(y,-15,windowAt(s,23000,25000,125));
   }
   heights[k]=y;
@@ -92,6 +97,12 @@ export function build(scene){
  sea.rotation.x=-Math.PI/2;scene.add(sea);
  const paint=roadPaint(),concrete=new T.MeshLambertMaterial({color:0xbac0bd,side:T.DoubleSide});
  const footing=new T.MeshLambertMaterial({color:0x736f68,side:T.DoubleSide});
+ const rail=new T.MeshLambertMaterial({color:0xb9c6ce,side:T.DoubleSide});
+ const posts=new T.InstancedMesh(new T.BoxGeometry(.15,.84,.15),rail,900);
+ const markers=new T.InstancedMesh(new T.BoxGeometry(.18,.12,.18),new T.MeshBasicMaterial({color:0xffbb22}),225);
+ scene.add(posts,markers);
+ let postIndex=0,markerIndex=0;
+ const matrix=new T.Matrix4();
  const pier=new T.BoxGeometry(2,1,13);
  for(let start=0;start<length;start+=500){
   function strip(profile,mat){
@@ -109,6 +120,18 @@ export function build(scene){
   strip([[-edge,0],[edge,0]],paint);
   strip([[-.8,0],[-.56,.67],[.56,.67],[.8,0]],concrete);
   strip([[-10,0],[-10,-1.6],[10,-1.6],[10,0]],footing);
+  if(start>=11500&&start<16000){
+   strip([[9.65,.48],[9.55,.57],[9.65,.66],[9.55,.75],[9.65,.84]],rail);
+   for(let d=start;d<start+500;d+=5){
+    const p=sample(d,9.76);
+    matrix.makeTranslation(p.x,p.y+.42,p.z);
+    posts.setMatrixAt(postIndex++,matrix);
+    if(d%20===0){
+     matrix.makeTranslation(p.x,p.y+.89,p.z);
+     markers.setMatrixAt(markerIndex++,matrix);
+    }
+   }
+  }
   if(start>=23000){
    for(const side of [-1,1])strip([[side*9.6,0],[side*9.6,.78],[side*10,.78],[side*10,0]],concrete);
    for(let s=start+25;s<start+500;s+=50){
