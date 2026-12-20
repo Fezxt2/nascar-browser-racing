@@ -63,6 +63,14 @@ export function terrain(scene){
   }
   mesh(scene,pos,ix,ground,null,colors);
  }
+ // Match the diagonal used by each pair of terrain triangles.
+ return (x,z)=>{
+  const u=x/cell+N/2,v=z/cell+N/2,i=Math.floor(u),j=Math.floor(v);
+  if(i<0||j<0||i>=N-1||j>=N-1)return -15;
+  const k=j*N+i,a=u-i,b=v-j;
+  return heights[k]*(1-Math.max(a,b))+heights[k+N+1]*Math.min(a,b)
+    +heights[k+N]*Math.max(0,b-a)+heights[k+1]*Math.max(0,a-b);
+ };
 }
 function mesh(scene,pos,ix,material,uv,colors){
  const g=new T.BufferGeometry();
@@ -92,7 +100,7 @@ function roadPaint(){
  return new T.MeshLambertMaterial({map,side:T.DoubleSide});
 }
 export function build(scene){
- terrain(scene);
+ const land=terrain(scene),decks=[];
  const sea=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshPhongMaterial({color:0x167e88,specular:0x437878,shininess:18}));
  sea.rotation.x=-Math.PI/2;scene.add(sea);
  const paint=roadPaint(),concrete=new T.MeshLambertMaterial({color:0xbac0bd,side:T.DoubleSide});
@@ -115,9 +123,9 @@ export function build(scene){
      if(i&&s>start)ix.push(v-w-1,v-w,v,v-w-1,v,v-1);
     }
    }
-   mesh(scene,pos,ix,mat,uv);
+   return mesh(scene,pos,ix,mat,uv);
   }
-  strip([[-edge,0],[edge,0]],paint);
+  decks.push(strip([[-edge,0],[edge,0]],paint).geometry);
   strip([[-.8,0],[-.56,.67],[.56,.67],[.8,0]],concrete);
   strip([[-10,0],[-10,-1.6],[10,-1.6],[10,0]],footing);
   if(start>=11500&&start<16000){
@@ -140,4 +148,5 @@ export function build(scene){
    }
   }
  }
+ return {land,decks};
 }
