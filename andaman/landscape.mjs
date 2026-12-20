@@ -1,4 +1,4 @@
-import {branches} from './branches.mjs';
+import {branches,opening,turns,titles,repairs,repairOffset} from './branches.mjs';
 import * as T from '../vendor/three.module.js';
 import {sample,length,edge} from './route.mjs';
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
@@ -61,9 +61,19 @@ export function terrain(scene){
    const d=Math.hypot(x,z);
    if(d>=nearest[k]||Math.sqrt(dist[k])*cell<26)continue;
    nearest[k]=d;
-   const y=p.y+p.grade*(x*p.dx+z*p.dz)-.55;
+   const y=p.y-p.lift+p.grade*(x*p.dx+z*p.dz)-.55;
    graded[k]=mix(y,heights[k],smooth(p.width+18,p.width+88,d));
   }
+ }
+ for(const b of branches.filter(r=>[11,12].includes(r.id))){
+  const m=b.points[b.size/4],cx=m.x+42*m.dz,cz=m.z-42*m.dx;
+  for(let j=Math.floor(cz/cell)+N/2-6;j<=Math.ceil(cz/cell)+N/2+6;j++)
+   for(let i=Math.floor(cx/cell)+N/2-6;i<=Math.ceil(cx/cell)+N/2+6;i++){
+    const x=(i-N/2)*cell-cx,z=(j-N/2)*cell-cz;
+    const r=Math.hypot((x*m.dx+z*m.dz)/44,(z*m.dx-x*m.dz)/26);
+    const k=j*N+i;
+    if(r<1.35&&nearest[k]>16)graded[k]=mix(m.y-4,graded[k],smooth(.7,1.35,r));
+   }
  }
  heights.set(graded);
  for(let row=0;row<N-1;row+=50)for(let col=0;col<N-1;col+=50){
@@ -108,7 +118,7 @@ function roadPaint(local=false){
  }
  ctx.putImageData(img,0,0);
  if(!local)for(const sign of [-1,1]){
-  ctx.fillStyle='#ffc943';ctx.fillRect(508+sign*51,0,8,512);
+
   ctx.fillStyle='#f4f4ef';ctx.fillRect(508+sign*420,0,8,512);
   ctx.fillRect(508+sign*236,0,8,162);
  }
@@ -119,6 +129,7 @@ export function build(scene){
  const land=terrain(scene),decks=[];
  const sea=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshPhongMaterial({color:0x167e88,specular:0x437878,shininess:18}));
  sea.rotation.x=-Math.PI/2;scene.add(sea);
+ const stripe=new T.MeshBasicMaterial({color:0xffc943,side:T.DoubleSide});
  const paint=roadPaint(),concrete=new T.MeshLambertMaterial({color:0xbac0bd,side:T.DoubleSide});
  const footing=new T.MeshLambertMaterial({color:0x736f68,side:T.DoubleSide});
  const rail=new T.MeshLambertMaterial({color:0xb9c6ce,side:T.DoubleSide});
@@ -129,20 +140,21 @@ export function build(scene){
  const matrix=new T.Matrix4();
  const pier=new T.BoxGeometry(2,1,13);
  for(let start=0;start<length;start+=500){
-  function strip(profile,mat){
+  function strip(profile,mat,divider=false){
    const pos=[],uv=[],ix=[],w=profile.length;
    for(let s=start;s<=start+500;s+=2){
     const p=sample(s);
     for(const [i,[o,h]] of profile.entries()){
      const v=pos.length/3;
      pos.push(p.x-p.dz*o,p.y+h,p.z+p.dx*o);uv.push(.5+o/20,s/10);
-     if(i&&s>start)ix.push(v-w-1,v-w,v,v-w-1,v,v-1);
+     if(i&&s>start&&(!divider||!opening(s-1)))ix.push(v-w-1,v-w,v,v-w-1,v,v-1);
     }
    }
    return mesh(scene,pos,ix,mat,uv);
   }
   decks.push(strip([[-edge,0],[edge,0]],paint).geometry);
-  strip([[-.8,0],[-.56,.67],[.56,.67],[.8,0]],concrete);
+  for(const side of [-1,1])strip([[side*.92,.014],[side*1.08,.014]],stripe,true);
+  strip([[-.8,0],[-.56,.67],[.56,.67],[.8,0]],concrete,true);
   strip([[-10,0],[-10,-1.6],[10,-1.6],[10,0]],footing);
   if(start>=11500&&start<16000){
    strip([[9.65,.48],[9.55,.57],[9.65,.66],[9.55,.75],[9.65,.84]],rail);
@@ -166,11 +178,12 @@ export function build(scene){
  }
  const sideDecks=[];
  const localPaint=roadPaint(true);
+ const gravel=localPaint.clone();gravel.color.set(0xf5b679);
  const shoulder=new T.MeshLambertMaterial({color:0x66645c,side:T.DoubleSide});
  const white=new T.MeshBasicMaterial({color:0xfaf5df,side:T.DoubleSide});
  const yellow=new T.MeshBasicMaterial({color:0xf8c743,side:T.DoubleSide});
  for(const road of branches){
-  const {id,points,size,start,end,dir}=road;
+  const {id,points,size,start,end,dir,out}=road;
   const pos=[],uv=[],ix=[],sides=[],tri=[],lines=[],li=[],middle=[],mi=[];
   function pair(arr,indices,a,b){
    const v=arr.length/3;arr.push(...a,...b);
@@ -185,11 +198,12 @@ export function build(scene){
     // Shear the end cross-section onto the highway shoulder.
     const atStart=d<size/2;
     const join=atStart?start:end;
-    const m=sample(join,-dir*10);
+    const side=atStart?dir:out;
+    const m=sample(join,-side*10);
 
     const sine=p.dz*m.dx-p.dx*m.dz;
     const along=T.MathUtils.clamp(-1/sine,-2,2)*offset;
-    const q=sample(join+along,-dir*9.45);
+    const q=sample(join+along,-side*9.45);
     return [mix(q.x+x-m.x+p.dz*offset,x,t),mix(q.y+p.y-m.y,p.y,t)+lift,
      mix(q.z+z-m.z-p.dx*offset,z,t)];
    }
@@ -204,7 +218,7 @@ export function build(scene){
     pair(middle,mi,vertex(-.07,.025),vertex(.07,.025));
    }
   }
-  const deck=mesh(scene,pos,ix,localPaint,uv);
+  const deck=mesh(scene,pos,ix,id===9?gravel:localPaint,uv);
   sideDecks.push(deck.geometry);
   mesh(scene,sides,tri,shoulder);mesh(scene,lines,li,white);mesh(scene,middle,mi,yellow);
   const edgeLine=[],ei=[];
@@ -213,6 +227,31 @@ export function build(scene){
    pair(edgeLine,ei,v(p.width-.45),v(p.width-.3));
   }
   mesh(scene,edgeLine,ei,white);
+  if(id===8||id===13){
+   for(const side of [-1,1]){
+    const ps=[],is=[];
+    for(const p of points.slice(14,-14)){
+     const o=side*4.88;
+     pair(ps,is,[p.x-p.dz*o,p.y,p.z+p.dx*o],[p.x-p.dz*o,p.y+.92,p.z+p.dx*o]);
+    }
+    mesh(scene,ps,is,concrete);
+   }
+   const bottom=[],faces=[];
+   for(const p of points){
+    const v=o=>[p.x-p.dz*o,p.y-1.6,p.z+p.dx*o];
+    pair(bottom,faces,v(-5),v(5));
+   }
+   mesh(scene,bottom,faces,footing);
+   for(let d=80;d<size-60;d+=40){
+    const p=points[d/2],base=land(p.x,p.z);
+    if(base>=p.y-2)continue;
+    const col=new T.Mesh(pier,concrete);
+    col.scale.set(1,p.y-base,.55);col.rotation.y=Math.atan2(-p.dz,p.dx);
+    col.position.set(p.x,(base+p.y)/2-1,p.z);scene.add(col);
+   }
+   continue;
+  }
+  if(id===7)continue;
   // Parking bays share the flat midpoint platform with the through lanes.
   const bays=[],bi=[];
   for(const side of [-1,1])for(let j=-10;j<=10;j++){
@@ -227,5 +266,104 @@ export function build(scene){
   }
   mesh(scene,bays,bi,white);
  }
- return {land,decks,sideDecks};
+ const signals=roadFurniture(scene,concrete);
+ const works=new T.Group();
+ const orange=new T.MeshLambertMaterial({color:0xff5514});
+ const blocks=new T.InstancedMesh(new T.BoxGeometry(.48,.85,2.06),orange,repairs.length*72);
+ const caps=new T.InstancedMesh(new T.BoxGeometry(.49,.23,2.07),white,repairs.length*72);
+ let count=0;
+ for(const {s,dir} of repairs)for(let d=0;d<144;d+=2){
+  const p=sample(s+dir*d,-dir*repairOffset(d)),q=sample(s+dir*(d+2),-dir*repairOffset(d+2));
+  matrix.makeRotationY(Math.atan2(q.x-p.x,q.z-p.z));
+  matrix.setPosition((p.x+q.x)/2,(p.y+q.y)/2+.42,(p.z+q.z)/2);
+  blocks.setMatrixAt(count,matrix);matrix.elements[13]+=.24;caps.setMatrixAt(count++,matrix);
+ }
+ works.add(blocks,caps);works.visible=false;scene.add(works);
+ return {land,decks,sideDecks,signals,works};
+}
+
+function roadFurniture(scene,concrete){
+ const island=new T.Mesh(new T.CylinderGeometry(3.25,3.4,.42,48),concrete);
+ const p=sample(5100);island.position.set(p.x,p.y+.16,p.z);scene.add(island);
+ const lights=[];
+ if(!document.createElement('canvas').getContext('2d').fillText)return lights;
+ const metal=new T.MeshLambertMaterial({color:0x61717c});
+ const amber=new T.MeshBasicMaterial({color:0xffbc39});
+ const dark=new T.MeshLambertMaterial({color:0x172938});
+ function solid(geometry,mat,p,h,angle=0){
+  const obj=new T.Mesh(geometry,mat);obj.position.set(p.x,p.y+h,p.z);obj.rotation.y=angle;scene.add(obj);return obj;
+ }
+ function box(p,h,x,y,z,material,angle=0){
+  return solid(new T.BoxGeometry(x,y,z),material,p,h,angle);
+ }
+ const boards=new Map();
+ function sign(p,dir,text,sub,colour='#07537d',w=4.2){
+  const key=text+sub;
+  if(!boards.has(key)){
+   const c=document.createElement('canvas');c.width=512;c.height=224;
+   const ctx=c.getContext('2d');ctx.fillStyle=colour;ctx.fillRect(0,0,512,224);
+   ctx.strokeStyle='white';ctx.lineWidth=6;ctx.strokeRect(8,8,496,208);
+   ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 66px sans-serif';ctx.fillText(text,256,101,462);
+   ctx.font='bold 48px sans-serif';ctx.fillStyle='#ffed98';ctx.fillText(sub,256,178,464);
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+   boards.set(key,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+  }
+  box(p,1.45,.13,3,.13,metal);
+  solid(new T.PlaneGeometry(w,w*.4375),boards.get(key),p,3.25,Math.atan2(-p.dx*dir,-p.dz*dir));
+ }
+ for(const u of turns)for(const dir of [-1,1]){
+  const label=u===5100?'วงเวียน':'กลับรถ';
+  sign(sample(u-dir*300,-13*dir),dir,label,'300 m');
+  sign(sample(u-dir*32,-13*dir),dir,label,'U-TURN','#135382');
+  for(const d of [38,46,54,62,70,78,86]){
+   const q=sample(u-dir*d,-4.6*dir);
+   box(q,.026,.15,.032,3.6,amber,Math.atan2(q.dx,q.dz));
+  }
+  if(u===400||u===2900){
+   const t=sample(u+dir*18,-10.8*dir),angle=Math.atan2(-t.dx*dir,-t.dz*dir);
+   box(t,2,.16,4,.16,metal);box(t,4,.68,1.84,.32,dark,angle);
+   const bulbs=[0,1,2].map(i=>solid(new T.SphereGeometry(.21,12,8),new T.MeshBasicMaterial(),{x:t.x-t.dx*dir*.22,z:t.z-t.dz*dir*.22,y:t.y},4.57-.57*i));
+   lights.push({bulbs,u});
+  }
+ }
+ for(const b of branches){
+  sign(sample(b.start-44*b.dir,-13*b.dir),b.dir,titles[b.id],'LEFT  44 m','#076252');
+  if(b.id===8||b.id===13)continue;
+  const mid=b.points[b.size/4];
+  const at=(d,o)=>({x:mid.x+mid.dx*d-mid.dz*o,z:mid.z+mid.dz*d+mid.dx*o,y:mid.y});
+  sign(at(4,-mid.width-1),1,titles[b.id],b.name.toUpperCase(),'#165343');
+  const angle=Math.atan2(mid.dx,mid.dz);
+  if(b.id===9)for(let i=-2;i<=2;i++){
+   const pt=at(i*11,-18);
+   solid(new T.ConeGeometry(3.7,3.3,4),new T.MeshLambertMaterial({color:i%2?0xec9840:0x259591}),pt,1.3,angle+.78);
+  }
+  if(b.id===6||b.id===10){
+   const garage=b.id===6,pt=at(0,-22);
+   box(pt,2,9,5,15,concrete,angle);
+   const roof=new T.MeshLambertMaterial({color:garage?0x334d64:0xad4126});
+   for(let i=0;i<(garage?1:3);i++){
+    const obj=solid(new T.CylinderGeometry(.3,1,garage?.8:2.6,4),roof,pt,4.8+i*1.7,angle+.7854);
+    obj.scale.set(9-i*2,1,13-i*3);
+   }
+   if(!garage)solid(new T.ConeGeometry(.65,6,16),amber,pt,12);
+   for(let i=-1;i<=1;i++)box(at(i*4.6,-17.45),1.9,.22,3.9,3.9,dark,angle);
+  }
+  if(b.id===11||b.id===12){
+   const pond=new T.MeshPhongMaterial({color:0x218999,shininess:48});
+   const pool=solid(new T.CylinderGeometry(1,1,1,64),pond,at(0,-42),-.78,angle);
+   pool.scale.set(26,1,44);
+   if(b.id===12){
+    const stone=new T.MeshLambertMaterial({color:0x5b6259});
+    for(let i=-4;i<=4;i++)solid(new T.DodecahedronGeometry(7,2),stone,at(i*5,-44),1,angle).scale.y=2.5-.2*Math.abs(i);
+    const foam=new T.MeshPhongMaterial({color:0xb7e7eb,transparent:true,opacity:.84});
+    for(let i=-3;i<=3;i++)box(at(i*1.75,-35.5),7,4,15,1.9,foam,angle).rotation.z=.16;
+   }
+  }
+  if(b.id===7){
+   for(let j=0;j<12;j++)for(let i=0;i<2;i++){
+    box(at(i*.8,(j-5.5)*.8),.04,.8,.03,.8,(i+j)%2?dark:concrete,angle);
+   }
+  }
+ }
+ return lights;
 }
