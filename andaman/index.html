@@ -17,7 +17,7 @@ button{background:#ffcd38;color:#102033;min-width:78px}input{width:100%;accent-c
 <header><small>THAILAND　/　PHASE 02</small><b>ANDAMAN HIGHWAY</b></header>
 <aside><canvas width="360" height="360" id="map"></canvas></aside>
 <footer><section><button id="play">หยุด</button><select aria-label="ช่วงถนน" id="area"></select><output id="info">กำลังสร้างภูมิประเทศ…</output></section>
-<input aria-label="ตำแหน่งบนถนน" type="range" id="distance" min="0" max="24999" step="1" value="8700"></footer>
+<input aria-label="ตำแหน่งบนถนน" type="range" id="distance" min="0" max="24999" step="1" value="12000"></footer>
 <script type="module">
 import * as T from '../vendor/three.module.js';
 import {zones,zone,sample,length,wrap} from './route.mjs';
@@ -44,12 +44,12 @@ for(const [s,name] of zones)$('area').add(new Option(name,s));
 let s=Number($('distance').value),playing=true,last=0;
 function draw(){
  const p=sample(s,-6.4),q=sample(s+25,-6.4);
- camera.position.set(p.x,p.y+2.7,p.z);camera.lookAt(q.x,q.y+2.05,q.z);
+ camera.position.set(p.x,p.y+1.65,p.z);camera.lookAt(q.x,p.y+1.25+(q.y-p.y)*.55,q.z);
  renderer.render(scene,camera);
  ctx.clearRect(0,0,360,360);ctx.lineWidth=6;ctx.strokeStyle='#ffcf37';ctx.stroke(outline);
  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(180+p.x*.043,193+p.z*.043,11,0,Math.PI*2);ctx.fill();
  $('area').selectedIndex=zone(s);$('distance').value=Math.floor(s);
- $('info').value=(s/1000).toFixed(2)+' / 25 km · '+Math.round(p.y)+' m';
+ $('info').value=(s/1000).toFixed(2)+' km · '+Math.round(p.y)+' m · '+((sample(s+5).y-sample(s-5).y)*10).toFixed(1)+'%';
 }
 function pause(){playing=false;$('play').textContent='เล่นต่อ'}
 $('play').onclick=()=>{if(playing)pause();else{playing=true;$('play').textContent='หยุด'}};
