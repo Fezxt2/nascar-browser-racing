@@ -56,3 +56,15 @@ for(let s=0;s<length;s++){
 }
 console.log({clearance,drop});
 assert.ok(clearance>.05&&drop<1.6);
+
+// Pass climbs without intermediate flats. Sample both hillsides off the pavement.
+assert.equal(sample(14800).y,247);
+let ridge=Infinity,valley=Infinity;
+for(let s=12000;s<14800;s+=10){
+ const p=sample(s),left=sample(s,-60),right=sample(s,60);
+ assert.ok(sample(s+10).y>p.y);
+ ridge=Math.min(ridge,elevation(left.x,left.z)-p.y);
+ valley=Math.min(valley,p.y-elevation(right.x,right.z));
+}
+console.log({ridge,valley});
+assert.ok(ridge>12&&valley>12);
