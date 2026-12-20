@@ -1,4 +1,4 @@
-import {branches} from './branches.mjs';
+import {branches,opening,repairs,repairOffset} from './branches.mjs';
 import {sample,wrap,length} from './route.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const key=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16);
@@ -6,23 +6,37 @@ const wheels=[[1.42,-.83],[1.42,.83],[-1.42,-.83],[-1.42,.83]];
 export const tick=1/120;
 
 // Index the rendered triangles, plus finite barrier segments. Coordinates in metres.
-export function surface({land,decks,sideDecks}){
+export function surface({land,decks,sideDecks,works}){
  const cells=new Map();
  for(let s=0;s<length;s+=2){
   const a=sample(s),b=sample(s+2),g=decks[Math.floor(s/500)];
   const i=s%500,v=g.attributes.position.array;
   const walls=[];
-  for(const [offset,width] of [[0,.8],...(s>=23000?[[9.8,.25],[-9.8,.25]]:
+  for(const [offset,width] of [...(opening(s+1)?[]:[[0,.8]]),...(s>=23000?[[9.8,.25],[-9.8,.25]]:
     s>=11500&&s<16000?[[9.7,.16]]:[])]){
    const p=sample(s,offset),q=sample(s+2,offset);
    walls.push({x:p.x,z:p.z,dx:q.x-p.x,dz:q.z-p.z,width});
   }
+  for(const r of repairs){
+   const d=(s-r.s)*r.dir;
+   if(Math.min(d,d+2*r.dir)<0||Math.max(d,d+2*r.dir)>144)continue;
+   const p=sample(s,-r.dir*repairOffset(d)),q=sample(s+2,-r.dir*repairOffset(d+2*r.dir));
+   walls.push({x:p.x,z:p.z,dx:q.x-p.x,dz:q.z-p.z,width:.24,temporary:true});
+  }
+  if(s===5100)walls.push({x:a.x,z:a.z,dx:.01,dz:0,width:3.4});
   insert(a,{s,v,i,walls},16);
  }
  for(const road of branches){
   const v=sideDecks[road.id].attributes.position.array;
   for(let d=0;d<road.size;d+=2){
-   insert(road.points[d/2],{s:road.start,v,i:d,walls:[],road,d},21);
+   const a=road.points[d/2],b=road.points[d/2+1],walls=[];
+   if((road.id===8||road.id===13)&&d>=28&&d<road.size-28){
+    for(const o of [-4.88,4.88]){
+     const x=a.x-o*a.dz,z=a.z+o*a.dx;
+     walls.push({x,z,dx:b.x-o*b.dz-x,dz:b.z+o*b.dx-z,width:.12,y:a.y});
+    }
+   }
+   insert(a,{s:road.start,v,i:d,walls,road,d},21);
   }
  }
  function insert(a,part,r){
@@ -34,30 +48,33 @@ export function surface({land,decks,sideDecks}){
    }
  }
  const near=(x,z)=>cells.get(key(x,z))||[];
- function groundAt(x,z){
+ function groundAt(x,z,refY){
   for(const {v,i,s,road,d} of near(x,z)){
    const a=i*3;
    for(let j=0;j<2;j++){
     const b=a+(j?9:3),c=a+(j?6:9);
     const dx=x-v[a],dz=z-v[a+2],bx=v[b]-v[a],bz=v[b+2]-v[a+2],cx=v[c]-v[a],cz=v[c+2]-v[a+2];
     const det=bx*cz-bz*cx,u=(dx*cz-dz*cx)/det,w=(bx*dz-bz*dx)/det;
-    if(u>=-1e-6&&w>=-1e-6&&u+w<=1.000001)
-     return {y:v[a+1]+u*(v[b+1]-v[a+1])+w*(v[c+1]-v[a+1]),s:road?s:wrap(s+2*(j?u+w:w)),road:road?.id,d:road?d+2*(j?u+w:w):0};
+    if(u>=-1e-6&&w>=-1e-6&&u+w<=1.000001){
+     const y=v[a+1]+u*(v[b+1]-v[a+1])+w*(v[c+1]-v[a+1]);
+     if(refY!==undefined&&Math.abs(y-refY)>2.3)continue;
+     return {y,s:road?s:wrap(s+2*(j?u+w:w)),road:road?.id,d:road?d+2*(j?u+w:w):0};
+    }
    }
   }
   return {y:land(x,z),s:null};
  }
- return {near,groundAt};
+ return {near,groundAt,works};
 }
 function contact(car,world){
  const f=Math.cos(car.yaw),g=Math.sin(car.yaw);
- const pts=wheels.map(([l,o])=>world.groundAt(car.x+l*f-o*g,car.z+l*g+o*f));
+ const pts=wheels.map(([l,o])=>world.groundAt(car.x+l*f-o*g,car.z+l*g+o*f,car.y));
  const [a,b,c,d]=pts.map(p=>p.y);
  car.y=(a+b+c+d)/4;
  car.pitch=Math.atan2(a+b-c-d,5.68);
  car.roll=Math.atan2(b+d-a-c,3.32);
  car.paved=pts.filter(p=>p.s!==null).length;
- const center=world.groundAt(car.x,car.z);
+ const center=world.groundAt(car.x,car.z,car.y);
  if(center.s!==null){
   car.s=wrap(Math.round(center.s*1000)/1000);
   car.road=center.road??-1;car.d=center.d;
@@ -73,7 +90,7 @@ export function enter(world,id,d=10){
  const road=branches[id];
  const p=road.points[clamp(Math.round(d/2),3,road.points.length-4)];
  const car=spawn(world,road.start,-6.4*road.dir);
- car.x=p.x+2*p.dz;car.z=p.z-2*p.dx;car.yaw=Math.atan2(p.dz,p.dx);
+ car.y=p.y;car.x=p.x+2*p.dz;car.z=p.z-2*p.dx;car.yaw=Math.atan2(p.dz,p.dx);
  contact(car,world);
  return car;
 }
@@ -91,7 +108,10 @@ function collide(car,world){
  for(let pass=0;pass<3;pass++){
   let depth=0,nx=0,nz=0;
   for(const {walls} of world.near(car.x,car.z))for(const wall of walls){
+   if(wall.temporary&&!world.works?.visible)continue;
    const {x,z,dx,dz,width}=wall;
+   if(wall.y!==undefined&&Math.abs(car.y-wall.y)>2.3)continue;
+   if(wall.y===undefined&&car.road===13&&car.d>160&&car.d<360)continue;
    if(Math.abs(car.x-x)>6||Math.abs(car.z-z)>6)continue;
    for(let i=0;i<4;i++){
     const l=i*.94-1.41,X=car.x+l*f-x,Z=car.z+l*g-z;
