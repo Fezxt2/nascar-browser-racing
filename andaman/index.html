@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Andaman Highway · Route survey</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112331;color:white;font:14px Arial,sans-serif}
+body>canvas{display:block;width:100vw;height:100dvh}
+header,footer,aside{position:fixed;background:#0a1828eb;border:1px solid #ffffff30;border-radius:12px;padding:14px}
+header{left:3vw;top:4vh;border-left:5px solid #ffcc38}
+b{font:italic 900 clamp(16px,2.4vw,28px) Arial}small{color:#ffcf43;display:block;letter-spacing:2px;font-size:10px;margin-bottom:5px}
+aside{right:3vw;top:4vh;padding:6px}aside canvas{width:min(23vw,27vh,200px);display:block}
+footer{bottom:max(4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,670px)}
+section{display:flex;align-items:center;gap:8px}output{margin-left:auto;font-variant-numeric:tabular-nums}
+select,button{color:white;background:#263a4b;border:none;padding:10px;border-radius:7px;font-weight:bold;cursor:pointer}
+button{background:#ffcd38;color:#102033;min-width:78px}input{width:100%;accent-color:#ffcd38;margin:10px 0 0}
+@media(max-height:500px),(max-width:520px){header,footer{padding:8px}section{gap:4px;font-size:11px}select,button{padding:8px 4px;font-size:11px;min-width:0}select{max-width:36vw}}
+</style>
+<header><small>THAILAND　/　PHASE 02</small><b>ANDAMAN HIGHWAY</b></header>
+<aside><canvas width="360" height="360" id="map"></canvas></aside>
+<footer><section><button id="play">หยุด</button><select aria-label="ช่วงถนน" id="area"></select><output id="info">กำลังสร้างภูมิประเทศ…</output></section>
+<input aria-label="ตำแหน่งบนถนน" type="range" id="distance" min="0" max="24999" step="1" value="8700"></footer>
+<script type="module">
+import * as T from '../vendor/three.module.js';
+import {zones,zone,sample,length,wrap} from './route.mjs';
+import {build} from './landscape.mjs';
+const $=id=>document.getElementById(id);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.25,4500);
+const renderer=new T.WebGLRenderer({antialias:true});
+document.body.append(renderer.domElement);
+function resize(){
+ renderer.setPixelRatio(devicePixelRatio);renderer.setSize(innerWidth,innerHeight,false);
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+}
+resize();addEventListener('resize',resize);
+scene.background=new T.Color(0xb9d8eb);scene.fog=new T.FogExp2(0xc4dded,.00076);
+scene.add(new T.HemisphereLight(0xf2faff,0xc2afa0,1.75));
+const sun=new T.DirectionalLight(0xffefcd,2.05);sun.position.set(-4,5,-2);scene.add(sun);
+build(scene);
+const ctx=$('map').getContext('2d'),outline=new Path2D();
+for(let s=0;s<length;s+=20){
+ const p=sample(s);outline.lineTo(180+p.x*.043,193+p.z*.043);
+}
+outline.closePath();
+for(const [s,name] of zones)$('area').add(new Option(name,s));
+let s=Number($('distance').value),playing=true,last=0;
+function draw(){
+ const p=sample(s,-6.4),q=sample(s+25,-6.4);
+ camera.position.set(p.x,p.y+2.7,p.z);camera.lookAt(q.x,q.y+2.05,q.z);
+ renderer.render(scene,camera);
+ ctx.clearRect(0,0,360,360);ctx.lineWidth=6;ctx.strokeStyle='#ffcf37';ctx.stroke(outline);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(180+p.x*.043,193+p.z*.043,11,0,Math.PI*2);ctx.fill();
+ $('area').selectedIndex=zone(s);$('distance').value=Math.floor(s);
+ $('info').value=(s/1000).toFixed(2)+' / 25 km · '+Math.round(p.y)+' m';
+}
+function pause(){playing=false;$('play').textContent='เล่นต่อ'}
+$('play').onclick=()=>{if(playing)pause();else{playing=true;$('play').textContent='หยุด'}};
+for(const el of [$('area'),$('distance')])el.oninput=()=>{pause();s=Number(el.value);draw()};
+addEventListener('resize',draw);
+renderer.setAnimationLoop(now=>{
+ if(playing){s=wrap(s+Math.min(100,now-last)*.028);draw()}
+ last=now;
+});
+</script></html>
