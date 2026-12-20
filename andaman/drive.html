@@ -25,7 +25,7 @@ footer{left:50%;transform:translateX(-50%);background:var(--panel);padding:6px;b
 @media(max-width:690px){select{width:105px}nav,aside,footer{gap:3px}button{padding:0 4px}b{font-size:13px}footer{padding:3px}#speed{font-size:22px;min-width:36px}}
 @media(max-width:545px){nav{top:79px}footer{bottom:calc(114px + env(safe-area-inset-bottom))}#msg{top:40%}}
 </style>
-<header><b>ANDAMAN HIGHWAY</b><small id="point">FREE DRIVE　/　03</small></header>
+<header><b>ANDAMAN HIGHWAY</b><small id="point">FREE DRIVE　/　04</small></header>
 <nav><select aria-label="ย้ายไปโซน" id="area"></select><button id="reset">รีเซ็ต</button><button id="trans">AUTO</button><button id="pause">หยุด</button></nav>
 <div id="msg">กำลังเตรียมถนน…</div>
 <aside id="steering"><button id="left" aria-label="เลี้ยวซ้าย">◀︎</button><button id="right" aria-label="เลี้ยวขวา">▶︎</button></aside>
@@ -33,9 +33,10 @@ footer{left:50%;transform:translateX(-50%);background:var(--panel);padding:6px;b
 <aside id="pedals"><button id="brake">BRAKE</button><button id="gas">GAS</button></aside>
 <script type="module">
 import * as T from '../vendor/three.module.js';
-import {zones,zone} from './route.mjs';
+import {sample,zones,zone} from './route.mjs';
 import {build} from './landscape.mjs';
-import {drive,spawn,surface,tick} from './physics.mjs';
+import {branches} from './branches.mjs';
+import {drive,spawn,surface,tick,recover,enter} from './physics.mjs';
 const $=id=>document.getElementById(id);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.08,4500);
 const renderer=new T.WebGLRenderer({antialias:true});
@@ -50,7 +51,9 @@ scene.add(new T.HemisphereLight(0xf2faff,0xc2afa0,1.75));
 const sun=new T.DirectionalLight(0xffefcd,2.05);sun.position.set(-4,5,-2);scene.add(sun);
 const world=surface(build(scene));
 for(const [s,name] of zones)$('area').add(new Option(name,s));
-let car=spawn(world),manual=false,paused=false,previous=0,timeBank=0,notice=0;
+const titles=['หมู่บ้าน','ปั๊มน้ำมัน','จุดชมวิว','ชายหาด','ลานจอดริมทะเล','ท่าเรือ'];
+for(const road of branches)$('area').add(new Option(titles[road.id]+' · '+(road.size/1000)+' km',-1-road.id));
+let car=enter(world,0),manual=false,paused=false,previous=0,timeBank=0,notice=0;
 const holds=new Map();
 function held(id){return [...holds.values()].includes(id)}
 function clear(){holds.clear();document.querySelectorAll('aside button').forEach(b=>b.classList.remove('on'))}
@@ -69,8 +72,8 @@ for(const b of document.querySelectorAll('aside button')){
 }
 function stop(value){clear();paused=value;timeBank=0;$('pause').textContent=paused?'ต่อ':'หยุด'}
 $('pause').onclick=()=>stop(!paused);
-$('area').onchange=e=>{car=spawn(world,Number(e.target.value));stop(false)};
-$('reset').onclick=()=>{car=spawn(world,car.s);stop(false)};
+$('area').onchange=e=>{const v=Number(e.target.value);car=v<0?enter(world,-1-v):spawn(world,v);stop(false)};
+$('reset').onclick=()=>{car=recover(world,car);stop(false)};
 $('trans').onclick=()=>{
  manual=!manual;$('trans').textContent=manual?'MAN':'AUTO';
  $('up').hidden=$('down').hidden=!manual;
@@ -118,12 +121,18 @@ function draw(now){
  camera.lookAt(car.x+f*sign,camera.position.y+Math.tan(car.pitch*.85)*sign-.07,car.z+g*sign);
  camera.rotateZ(car.roll*sign);
  renderer.render(scene,camera);
- $('area').selectedIndex=zone(car.s);
- $('point').textContent=(car.s/1000).toFixed(2)+' km　·　'+Math.round(car.y)+' m　·　'+(car.paved===4?'ROAD':'GRASS');
+ const local=branches[car.road];
+ const p=sample(car.s);
+ const dir=(car.z-p.z)*p.dx-(car.x-p.x)*p.dz<0?1:-1;
+ const next=branches.find(b=>b.dir===dir&&(b.start-car.s)*dir>=0&&(b.start-car.s)*dir<280);
+ $('area').selectedIndex=local?zones.length+local.id:zone(car.s);
+ $('point').textContent=((local?car.d:car.s)/1000).toFixed(2)+' km　·　'+Math.round(car.y)+' m　·　'+(car.paved===4?'ROAD':'GRASS');
  $('speed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6);
  $('gear').textContent=sign<0?'R':(manual?'M':'A')+car.gear;
  $('rev').textContent=sign<0?'D':'R';
- $('msg').textContent=paused?'หยุดชั่วคราว':now<notice?'หยุดรถก่อนเปลี่ยนทิศ':car.hit?'ชนแนวกั้น':sign<0?'กล้องหลัง · R':'';
+ $('msg').textContent=paused?'หยุดชั่วคราว':now<notice?'หยุดรถก่อนเปลี่ยนทิศ':car.hit?'ชนแนวกั้น':sign<0?'กล้องหลัง · R':
+  local?(local.size-car.d<120?'ชิดขวาเพื่อกลับถนนหลัก':Math.abs(local.size/2-car.d)<55?titles[local.id]+' · จุดแวะพัก':''):
+  next?'เลี้ยวซ้าย · '+titles[next.id]+'　'+Math.round(Math.abs(next.start-car.s))+' ม.':'';
 }
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(.1,(now-previous)/1000);previous=now;
