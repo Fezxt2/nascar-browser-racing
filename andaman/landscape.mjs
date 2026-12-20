@@ -1,3 +1,4 @@
+import {branches} from './branches.mjs';
 import * as T from '../vendor/three.module.js';
 import {sample,length,edge} from './route.mjs';
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
@@ -48,8 +49,23 @@ export function terrain(scene){
    y=mix(y,-15,windowAt(s,23000,25000,125));
   }
   heights[k]=y;
- 
+
  }
+ // Grade the ground to the new pavement. Keep the highway bed intact.
+ const nearest=new Float32Array(N*N).fill(Infinity);
+ const graded=heights.slice();
+ for(const road of branches)for(const p of road.points){
+  const a=Math.round(p.x/cell+N/2),b=Math.round(p.z/cell+N/2);
+  for(let j=b-9;j<=b+9;j++)for(let i=a-9;i<=a+9;i++){
+   const k=j*N+i,x=(i-N/2)*cell-p.x,z=(j-N/2)*cell-p.z;
+   const d=Math.hypot(x,z);
+   if(d>=nearest[k]||Math.sqrt(dist[k])*cell<26)continue;
+   nearest[k]=d;
+   const y=p.y+p.grade*(x*p.dx+z*p.dz)-.55;
+   graded[k]=mix(y,heights[k],smooth(p.width+18,p.width+88,d));
+  }
+ }
+ heights.set(graded);
  for(let row=0;row<N-1;row+=50)for(let col=0;col<N-1;col+=50){
   const pos=[],colors=[],ix=[],w=Math.min(50,N-1-col)+1;
   for(let j=row;j<=Math.min(N-1,row+50);j++)for(let i=col;i<col+w;i++){
@@ -80,7 +96,7 @@ function mesh(scene,pos,ix,material,uv,colors){
  const m=new T.Mesh(g,material);scene.add(m);return m;
 }
 const ground=new T.MeshLambertMaterial({vertexColors:true});
-function roadPaint(){
+function roadPaint(local=false){
  const c=document.createElement('canvas');c.width=1024;c.height=512;
  const ctx=c.getContext('2d'),img=ctx.createImageData(1024,512);
  for(let j=0;j<512;j++)for(let i=0;i<1024;i++){
@@ -91,7 +107,7 @@ function roadPaint(){
   img.data.set([b,b+2,b+5,255],k);
  }
  ctx.putImageData(img,0,0);
- for(const sign of [-1,1]){
+ if(!local)for(const sign of [-1,1]){
   ctx.fillStyle='#ffc943';ctx.fillRect(508+sign*51,0,8,512);
   ctx.fillStyle='#f4f4ef';ctx.fillRect(508+sign*420,0,8,512);
   ctx.fillRect(508+sign*236,0,8,162);
@@ -148,5 +164,68 @@ export function build(scene){
    }
   }
  }
- return {land,decks};
+ const sideDecks=[];
+ const localPaint=roadPaint(true);
+ const shoulder=new T.MeshLambertMaterial({color:0x66645c,side:T.DoubleSide});
+ const white=new T.MeshBasicMaterial({color:0xfaf5df,side:T.DoubleSide});
+ const yellow=new T.MeshBasicMaterial({color:0xf8c743,side:T.DoubleSide});
+ for(const road of branches){
+  const {id,points,size,start,end,dir}=road;
+  const pos=[],uv=[],ix=[],sides=[],tri=[],lines=[],li=[],middle=[],mi=[];
+  function pair(arr,indices,a,b){
+   const v=arr.length/3;arr.push(...a,...b);
+   if(v)indices.push(v-2,v-1,v+1,v-2,v+1,v);
+  }
+  for(const [i,p] of points.entries()){
+   const d=i*2,remain=Math.min(d,size-d);
+   function vertex(offset,lift=0){
+    const t=smooth(0,16,remain);
+    const x=p.x-p.dz*offset,z=p.z+p.dx*offset;
+    if(t===1)return [x,p.y+lift,z];
+    // Shear the end cross-section onto the highway shoulder.
+    const atStart=d<size/2;
+    const join=atStart?start:end;
+    const m=sample(join,-dir*10);
+
+    const sine=p.dz*m.dx-p.dx*m.dz;
+    const along=T.MathUtils.clamp(-1/sine,-2,2)*offset;
+    const q=sample(join+along,-dir*9.45);
+    return [mix(q.x+x-m.x+p.dz*offset,x,t),mix(q.y+p.y-m.y,p.y,t)+lift,
+     mix(q.z+z-m.z-p.dx*offset,z,t)];
+   }
+   const a=vertex(-p.width),b=vertex(p.width);
+   pair(pos,ix,a,b);uv.push(.09,d/10,.91,d/10);
+   for(const [j,v] of [a,b].entries()){
+    sides.push(...v,v[0],v[1]-1.6,v[2]);
+    const k=4*i+2*j;if(i)tri.push(k-4,k-3,k+1,k-4,k+1,k);
+   }
+   if(remain>=16){
+    pair(lines,li,vertex(-p.width+.3,.025),vertex(-p.width+.45,.025));
+    pair(middle,mi,vertex(-.07,.025),vertex(.07,.025));
+   }
+  }
+  const deck=mesh(scene,pos,ix,localPaint,uv);
+  sideDecks.push(deck.geometry);
+  mesh(scene,sides,tri,shoulder);mesh(scene,lines,li,white);mesh(scene,middle,mi,yellow);
+  const edgeLine=[],ei=[];
+  for(const p of points.slice(8,-8)){
+   const v=o=>[p.x-p.dz*o,p.y+.025,p.z+p.dx*o];
+   pair(edgeLine,ei,v(p.width-.45),v(p.width-.3));
+  }
+  mesh(scene,edgeLine,ei,white);
+  // Parking bays share the flat midpoint platform with the through lanes.
+  const bays=[],bi=[];
+  for(const side of [-1,1])for(let j=-10;j<=10;j++){
+   const p=points[size/4],w=p.width;
+   const point=(l,o)=>{
+    const q=points[Math.round((size/2+l)/2)],r=l-Math.round(l/2)*2;
+    return [q.x+q.dx*r-q.dz*o*side,q.y+.045,q.z+q.dz*r+q.dx*o*side];
+   };
+   const v=bays.length/3;
+   for(const l of [j*3-.07,j*3+.07])for(const o of [w-6,w-1])bays.push(...point(l,o));
+   bi.push(v,v+1,v+3,v,v+3,v+2);
+  }
+  mesh(scene,bays,bi,white);
+ }
+ return {land,decks,sideDecks};
 }
