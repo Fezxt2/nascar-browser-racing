@@ -1,3 +1,4 @@
+import {branches} from './branches.mjs';
 import {sample,wrap,length} from './route.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const key=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16);
@@ -5,7 +6,7 @@ const wheels=[[1.42,-.83],[1.42,.83],[-1.42,-.83],[-1.42,.83]];
 export const tick=1/120;
 
 // Index the rendered triangles, plus finite barrier segments. Coordinates in metres.
-export function surface({land,decks}){
+export function surface({land,decks,sideDecks}){
  const cells=new Map();
  for(let s=0;s<length;s+=2){
   const a=sample(s),b=sample(s+2),g=decks[Math.floor(s/500)];
@@ -16,9 +17,17 @@ export function surface({land,decks}){
    const p=sample(s,offset),q=sample(s+2,offset);
    walls.push({x:p.x,z:p.z,dx:q.x-p.x,dz:q.z-p.z,width});
   }
-  const part={a,b,s,v,i,walls};
-  for(let x=Math.floor((a.x-16)/16);x<=Math.floor((a.x+16)/16);x++)
-   for(let z=Math.floor((a.z-16)/16);z<=Math.floor((a.z+16)/16);z++){
+  insert(a,{s,v,i,walls},16);
+ }
+ for(const road of branches){
+  const v=sideDecks[road.id].attributes.position.array;
+  for(let d=0;d<road.size;d+=2){
+   insert(road.points[d/2],{s:road.start,v,i:d,walls:[],road,d},21);
+  }
+ }
+ function insert(a,part,r){
+  for(let x=Math.floor((a.x-r)/16);x<=Math.floor((a.x+r)/16);x++)
+   for(let z=Math.floor((a.z-r)/16);z<=Math.floor((a.z+r)/16);z++){
     const id=x*65536+z;
     if(!cells.has(id))cells.set(id,[]);
     cells.get(id).push(part);
@@ -26,14 +35,14 @@ export function surface({land,decks}){
  }
  const near=(x,z)=>cells.get(key(x,z))||[];
  function groundAt(x,z){
-  for(const {v,i,s} of near(x,z)){
+  for(const {v,i,s,road,d} of near(x,z)){
    const a=i*3;
    for(let j=0;j<2;j++){
     const b=a+(j?9:3),c=a+(j?6:9);
     const dx=x-v[a],dz=z-v[a+2],bx=v[b]-v[a],bz=v[b+2]-v[a+2],cx=v[c]-v[a],cz=v[c+2]-v[a+2];
     const det=bx*cz-bz*cx,u=(dx*cz-dz*cx)/det,w=(bx*dz-bz*dx)/det;
     if(u>=-1e-6&&w>=-1e-6&&u+w<=1.000001)
-     return {y:v[a+1]+u*(v[b+1]-v[a+1])+w*(v[c+1]-v[a+1]),s:wrap(s+2*(j?u+w:w))};
+     return {y:v[a+1]+u*(v[b+1]-v[a+1])+w*(v[c+1]-v[a+1]),s:road?s:wrap(s+2*(j?u+w:w)),road:road?.id,d:road?d+2*(j?u+w:w):0};
    }
   }
   return {y:land(x,z),s:null};
@@ -49,13 +58,32 @@ function contact(car,world){
  car.roll=Math.atan2(b+d-a-c,3.32);
  car.paved=pts.filter(p=>p.s!==null).length;
  const center=world.groundAt(car.x,car.z);
- if(center.s!==null)car.s=wrap(Math.round(center.s*1000)/1000);
+ if(center.s!==null){
+  car.s=wrap(Math.round(center.s*1000)/1000);
+  car.road=center.road??-1;car.d=center.d;
+ }
 }
 export function spawn(world,s=12000,offset=-6.4){
  const p=sample(s,offset);
  const car={x:p.x,z:p.z,s:wrap(s),yaw:Math.atan2(p.dz,p.dx),vx:0,vz:0,steer:0,speed:0,gear:1,hit:0};
  contact(car,world);
  return car;
+}
+export function enter(world,id,d=10){
+ const road=branches[id];
+ const p=road.points[clamp(Math.round(d/2),3,road.points.length-4)];
+ const car=spawn(world,road.start,-6.4*road.dir);
+ car.x=p.x+2*p.dz;car.z=p.z-2*p.dx;car.yaw=Math.atan2(p.dz,p.dx);
+ contact(car,world);
+ return car;
+}
+export function recover(world,car){
+ if(car.road>=0)return enter(world,car.road,car.d);
+ const p=sample(car.s);
+ const reverseSide=(car.z-p.z)*p.dx-(car.x-p.x)*p.dz>0;
+ const next=spawn(world,car.s,reverseSide?6.4:-6.4);
+ if(reverseSide)next.yaw+=Math.PI;
+ return next;
 }
 // Four overlapping circles along the body. Resolve only incoming normal velocity.
 function collide(car,world){
@@ -117,5 +145,5 @@ export function drive(car,world,input){
  car.hit=Math.max(0,car.hit-dt);
  collide(car,world);contact(car,world);
  car.speed=car.vx*fx+car.vz*fz;
- if(car.y<.4||Math.abs(car.roll)>1||Math.abs(car.pitch)>1)Object.assign(car,spawn(world,car.s));
+ if(car.y<.4||Math.abs(car.roll)>1||Math.abs(car.pitch)>1)Object.assign(car,recover(world,car));
 }
