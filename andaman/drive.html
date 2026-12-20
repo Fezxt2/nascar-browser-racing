@@ -20,22 +20,49 @@ aside button{height:clamp(54px,17vh,88px);width:clamp(48px,9vw,90px);box-shadow:
 #pedals button.on{background:var(--accent)}#pedals button.on:before{filter:brightness(.3)}
 footer{left:50%;transform:translateX(-50%);background:var(--panel);padding:6px;border-radius:10px}
 #speed{font:italic 900 28px Arial;min-width:48px;text-align:right}#gear{color:var(--gold);font-size:17px}
-#msg{position:fixed;top:28%;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:4px;background:var(--panel);white-space:nowrap}
+#msg{position:fixed;top:28%;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:4px;background:var(--panel);width:max-content;max-width:94vw;text-align:center}
 #msg:empty,[hidden]{display:none}
 @media(max-width:690px){select{width:105px}nav,aside,footer{gap:3px}button{padding:0 4px}b{font-size:13px}footer{padding:3px}#speed{font-size:22px;min-width:36px}}
 @media(max-width:545px){nav{top:79px}footer{bottom:calc(114px + env(safe-area-inset-bottom))}#msg{top:40%}}
+
+#routes{position:fixed;top:76px;left:var(--pad);color:var(--gold)}
+dialog{color:white;border:1px solid #ffffff30;background:#0c1726;border-radius:14px;padding:15px;width:min(700px,96vw);max-height:95dvh;overflow:auto;touch-action:pan-y}
+dialog::backdrop{background:#050e1bb0}dialog *{touch-action:pan-y}
+#atlas{width:100%;height:auto;max-height:70vh;object-fit:contain}
+#columns{display:grid;grid-template-columns:45% 1fr;align-items:center;gap:12px}
+#choices{display:grid;gap:6px}#choices>*{width:100%;min-width:0}
+#choices button,#choices select{height:36px}#choices button{background:#24394c}
+#choices #go{color:#102033;background:var(--gold)}
+#choices h3{margin:0}#choices small{line-height:1.5}
+#status{position:fixed;top:70px;right:var(--pad);background:var(--panel);font-size:11px;color:#ffdb73;padding:6px;border-radius:5px;max-width:37vw}
+#status:empty{display:none}
+@media(max-width:545px){#routes{top:128px}#status{top:130px}#columns{display:block}#atlas{max-height:31vh}}
 </style>
-<header><b>ANDAMAN HIGHWAY</b><small id="point">FREE DRIVE　/　04</small></header>
+<header><b>ANDAMAN HIGHWAY</b><small id="point">FREE DRIVE　/　4.5</small></header>
 <nav><select aria-label="ย้ายไปโซน" id="area"></select><button id="reset">รีเซ็ต</button><button id="trans">AUTO</button><button id="pause">หยุด</button></nav>
 <div id="msg">กำลังเตรียมถนน…</div>
 <aside id="steering"><button id="left" aria-label="เลี้ยวซ้าย">◀︎</button><button id="right" aria-label="เลี้ยวขวา">▶︎</button></aside>
 <footer><button hidden id="down">−</button><span id="speed">0</span><small>KM/H</small><span id="gear">A1</span><button id="rev">R</button><button hidden id="up">+</button></footer>
 <aside id="pedals"><button id="brake">BRAKE</button><button id="gas">GAS</button></aside>
+<button id="routes">MAP</button><div id="status"></div>
+<dialog id="planner">
+<div id="columns"><canvas id="atlas" width="540" height="540"></canvas>
+<div id="choices"><h3>ANDAMAN　/　04.5</h3>
+<small id="progress"></small>
+<select id="target" aria-label="ปลายทาง"><option value="-1">ขับอิสระ</option></select>
+<button id="go">นำทาง / ขับต่อ</button>
+<button id="parcel">ส่งของข้ามฝั่ง</button>
+<button id="trial">จับเวลาครบรอบตามทิศรถ</button>
+<button id="repairs" aria-pressed="true">ซ่อมถนน · เปิด</button>
+<button id="opposite">เริ่มอีกฝั่งของถนนหลัก</button>
+<small>สีทอง = ถนนหลัก · สีฟ้า = ทางแยก · จุดขาว = จุดกลับรถ<br>กด Esc หรือแตะนำทางเพื่อปิด</small>
+</div></div></dialog>
 <script type="module">
 import * as T from '../vendor/three.module.js';
-import {sample,zones,zone} from './route.mjs';
+import {sample,zones,zone,wrap,length} from './route.mjs';
 import {build} from './landscape.mjs';
-import {branches} from './branches.mjs';
+import {guide,direction,instructions} from './navigation.mjs';
+import {turns,titles,branches} from './branches.mjs';
 import {drive,spawn,surface,tick,recover,enter} from './physics.mjs';
 const $=id=>document.getElementById(id);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.08,4500);
@@ -49,11 +76,76 @@ resize();addEventListener('resize',resize);
 scene.background=new T.Color(0xb9d8eb);scene.fog=new T.FogExp2(0xc4dded,.00076);
 scene.add(new T.HemisphereLight(0xf2faff,0xc2afa0,1.75));
 const sun=new T.DirectionalLight(0xffefcd,2.05);sun.position.set(-4,5,-2);scene.add(sun);
-const world=surface(build(scene));
+const data=build(scene),world=surface(data);
+data.works.visible=true;
+$('repairs').onclick=()=>{
+ const active=data.works.visible=!data.works.visible;
+ $('repairs').textContent='ซ่อมถนน · '+(active?'เปิด':'ปิด');
+ $('repairs').setAttribute('aria-pressed',String(active));
+};
 for(const [s,name] of zones)$('area').add(new Option(name,s));
-const titles=['หมู่บ้าน','ปั๊มน้ำมัน','จุดชมวิว','ชายหาด','ลานจอดริมทะเล','ท่าเรือ'];
 for(const road of branches)$('area').add(new Option(titles[road.id]+' · '+(road.size/1000)+' km',-1-road.id));
-let car=enter(world,0),manual=false,paused=false,previous=0,timeBank=0,notice=0;
+let car=spawn(world,180,-2.8),manual=false,paused=false,previous=0,timeBank=0,notice=0;
+let goal=-1,delivery=false,trial=null,elapsed=0,result='',prior=false;
+let found=new Set();
+try{found=new Set(JSON.parse(localStorage.getItem('andaman-visited-45')||'[]'))}catch{}
+for(const b of branches.slice(0,13))$('target').add(new Option(titles[b.id],b.id));
+function atlas(){
+ const c=$('atlas').getContext('2d'),pt=p=>[270+p.x*.062,274+p.z*.062];
+ function dot(p,r,col){c.fillStyle=col;c.beginPath();c.arc(...pt(p),r,0,Math.PI*2);c.fill()}
+ function line(pts,col,w){c.beginPath();for(const p of pts)c.lineTo(...pt(p));c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+ c.clearRect(0,0,540,540);
+ line(Array.from({length:1251},(_,i)=>sample(i*20)),'#ffc734',6);
+ for(const u of turns)dot(sample(u),6,'white');
+ for(const b of branches){
+  const m=b.points[b.size/4],selected=b.id===Number($('target').value);
+  line(b.points,selected?'#ff8157':'#54bfdb',selected?6:3);
+  if(b.id!==13)dot(m,selected?12:6,selected?'#ff8157':found.has(b.id)?'#57f7a8':'#71c7ed');
+ }
+ dot(car,11,'#101618');dot(car,7,'#fff');
+ $('progress').textContent='สำรวจแล้ว '+found.size+'/13 · '+Math.round(found.size*100/13)+'%';
+}
+$('routes').onclick=()=>{prior=paused;stop(true);$('target').value=goal;atlas();$('planner').showModal()};
+$('target').onchange=atlas;
+$('planner').oncancel=()=>stop(prior);
+function resume(){ $('planner').close();stop(false) }
+function cancelTask(){goal=-1;trial=null;delivery=false;result=''}
+$('go').onclick=()=>{
+ const id=Number($('target').value);
+ if(id!==goal){cancelTask();goal=id}
+ resume();
+};
+$('parcel').onclick=()=>{
+ cancelTask();
+ const dir=branches[car.road]?.out??direction(car);
+ goal=dir===1?6:1;delivery=true;resume();
+};
+$('opposite').onclick=()=>{
+ cancelTask();
+ const d=-(branches[car.road]?.dir??direction(car));
+ car=spawn(world,car.s,-6.4*d);
+ if(d<0)car.yaw+=Math.PI;
+ resume();
+};
+$('trial').onclick=()=>{
+ cancelTask();
+ const d=branches[car.road]?.dir??direction(car);
+ car=spawn(world,0,-6.4*d);
+ if(d<0)car.yaw+=Math.PI;
+ trial={d,start:elapsed,progress:0};resume();
+};
+function progressDrive(){
+ const b=branches[car.road];
+ if(b&&b.id!==13&&Math.abs(car.d-b.size/2)<38&&car.paved===4){
+  if(!found.has(b.id)){
+   found.add(b.id);
+   try{localStorage.setItem('andaman-visited-45',JSON.stringify([...found]))}catch{}
+  }
+  if(goal===b.id&&Math.abs(car.speed)<1){
+   result=(delivery?'ส่งของสำเร็จ · ':'ถึงแล้ว · ')+titles[goal];delivery=false;goal=-1;
+  }
+ }
+}
 const holds=new Map();
 function held(id){return [...holds.values()].includes(id)}
 function clear(){holds.clear();document.querySelectorAll('aside button').forEach(b=>b.classList.remove('on'))}
@@ -72,8 +164,8 @@ for(const b of document.querySelectorAll('aside button')){
 }
 function stop(value){clear();paused=value;timeBank=0;$('pause').textContent=paused?'ต่อ':'หยุด'}
 $('pause').onclick=()=>stop(!paused);
-$('area').onchange=e=>{const v=Number(e.target.value);car=v<0?enter(world,-1-v):spawn(world,v);stop(false)};
-$('reset').onclick=()=>{car=recover(world,car);stop(false)};
+$('area').onchange=e=>{cancelTask();const v=Number(e.target.value);car=v<0?enter(world,-1-v):spawn(world,v);stop(false)};
+$('reset').onclick=()=>{trial=null;car=recover(world,car);stop(false)};
 $('trans').onclick=()=>{
  manual=!manual;$('trans').textContent=manual?'MAN':'AUTO';
  $('up').hidden=$('down').hidden=!manual;
@@ -87,6 +179,7 @@ for(const [id,step] of [['down',-1],['up',1]])$(id).onclick=()=>{
 };
 const bindings={KeyW:'gas',KeyS:'brake',KeyA:'left',KeyD:'right',ArrowUp:'gas',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right'};
 addEventListener('keydown',e=>{
+ if($('planner').open)return;
  if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;
  const id=bindings[e.code];
  if(id){e.preventDefault();if(!e.repeat)press(e.code,id);return}
@@ -120,26 +213,37 @@ function draw(now){
  camera.up.set(0,1,0);
  camera.lookAt(car.x+f*sign,camera.position.y+Math.tan(car.pitch*.85)*sign-.07,car.z+g*sign);
  camera.rotateZ(car.roll*sign);
+ for(const {u,bulbs} of data.signals){
+  const phase=(elapsed+u/100)%30,active=phase<15?2:phase<18?1:0;
+  bulbs.forEach((light,i)=>light.material.color.setHex(i===active?[0xff3528,0xffad23,0x43ff99][i]:0x27323d));
+ }
  renderer.render(scene,camera);
  const local=branches[car.road];
- const p=sample(car.s);
- const dir=(car.z-p.z)*p.dx-(car.x-p.x)*p.dz<0?1:-1;
- const next=branches.find(b=>b.dir===dir&&(b.start-car.s)*dir>=0&&(b.start-car.s)*dir<280);
+ $('status').textContent=trial?((elapsed-trial.start).toFixed(1)+' s · '+(trial.progress/1000).toFixed(2)+' / 25 km'):goal>=0?((delivery?'ส่งของ · ':'GPS · ')+titles[goal]+' · จอดเมื่อถึงจุดหมาย'):result;
+ $('routes').textContent='MAP · '+found.size+'/13';
  $('area').selectedIndex=local?zones.length+local.id:zone(car.s);
  $('point').textContent=((local?car.d:car.s)/1000).toFixed(2)+' km　·　'+Math.round(car.y)+' m　·　'+(car.paved===4?'ROAD':'GRASS');
  $('speed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6);
  $('gear').textContent=sign<0?'R':(manual?'M':'A')+car.gear;
  $('rev').textContent=sign<0?'D':'R';
  $('msg').textContent=paused?'หยุดชั่วคราว':now<notice?'หยุดรถก่อนเปลี่ยนทิศ':car.hit?'ชนแนวกั้น':sign<0?'กล้องหลัง · R':
-  local?(local.size-car.d<120?'ชิดขวาเพื่อกลับถนนหลัก':Math.abs(local.size/2-car.d)<55?titles[local.id]+' · จุดแวะพัก':''):
-  next?'เลี้ยวซ้าย · '+titles[next.id]+'　'+Math.round(Math.abs(next.start-car.s))+' ม.':'';
+  instructions(car,goal,data.works.visible);
 }
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(.1,(now-previous)/1000);previous=now;
  if(!paused){
   timeBank+=dt;
   const input={gas:held('gas'),brake:held('brake'),steer:Number(held('right'))-Number(held('left')),manual};
-  while(timeBank>=tick){drive(car,world,input);timeBank-=tick}
+  while(timeBank>=tick){
+   const old=car.s;
+   drive(car,world,input);timeBank-=tick;elapsed+=tick;
+   if(trial){
+    const delta=wrap(car.s-old+length/2)-length/2;
+    if(car.road>=0||Math.abs(delta)>3||!car.paved){trial=null;result='ออกนอกเส้นทาง'}
+    else if((trial.progress+=delta*trial.d)>=length){result='25 km · '+(elapsed-trial.start).toFixed(2)+' s';trial=null}
+   }
+  }
+  progressDrive();
  }
  draw(now);
 });
