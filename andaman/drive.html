@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Andaman Highway · Free drive</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;color:#fff;background:#101923;font:700 12px Arial,sans-serif;--gold:#ffd143;--panel:#0c1726ed;--pad: max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+body>canvas{width:100vw;height:100dvh;display:block}
+header,footer,aside,nav{position:fixed;display:flex;align-items:center;gap:7px}
+header{top:12px;left:var(--pad);background:var(--panel);padding:9px 12px;border-left:4px solid var(--gold);border-radius:5px;display:block}
+b{color:var(--gold);font:italic 900 16px Arial;letter-spacing:-.4px}small{display:block;margin-top:3px;color:#c3d1e2;font-size:11px}
+nav{top:12px;right:var(--pad)}
+button,select{font:800 13px Arial;color:white;background:var(--panel);height:44px;padding:0 10px;border:1px solid #ffffff50;border-radius:9px;min-width:44px;cursor:pointer}
+option{background:#101923}button.on,button:active{background:var(--accent,var(--gold));color:#101923;box-shadow:0 0 14px #fff4}
+aside,footer{bottom:calc(12px + env(safe-area-inset-bottom))}
+aside button{height:clamp(54px,17vh,88px);width:clamp(48px,9vw,90px);box-shadow:inset 0 -4px #0005;font-size:24px}
+#steering{left:var(--pad)}#pedals{right:var(--pad)}
+#pedals button{font-size:12px;letter-spacing:.5px;border-bottom:4px solid var(--accent)}
+#gas{--accent:#5af2b5;background-color:#0c382dee}#brake{--accent:#ff7772;background-color:#611d25ee}
+#pedals button:before{display:block;content:'';height:32%;margin:0 auto 6px;width:70%;background:repeating-linear-gradient(0deg,var(--accent) 0 2px,transparent 2px 6px)}
+#pedals button.on{background:var(--accent)}#pedals button.on:before{filter:brightness(.3)}
+footer{left:50%;transform:translateX(-50%);background:var(--panel);padding:6px;border-radius:10px}
+#speed{font:italic 900 28px Arial;min-width:48px;text-align:right}#gear{color:var(--gold);font-size:17px}
+#msg{position:fixed;top:28%;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:4px;background:var(--panel);white-space:nowrap}
+#msg:empty,[hidden]{display:none}
+@media(max-width:690px){select{width:105px}nav,aside,footer{gap:3px}button{padding:0 4px}b{font-size:13px}footer{padding:3px}#speed{font-size:22px;min-width:36px}}
+@media(max-width:545px){nav{top:79px}footer{bottom:calc(114px + env(safe-area-inset-bottom))}#msg{top:40%}}
+</style>
+<header><b>ANDAMAN HIGHWAY</b><small id="point">FREE DRIVE　/　03</small></header>
+<nav><select aria-label="ย้ายไปโซน" id="area"></select><button id="reset">รีเซ็ต</button><button id="trans">AUTO</button><button id="pause">หยุด</button></nav>
+<div id="msg">กำลังเตรียมถนน…</div>
+<aside id="steering"><button id="left" aria-label="เลี้ยวซ้าย">◀︎</button><button id="right" aria-label="เลี้ยวขวา">▶︎</button></aside>
+<footer><button hidden id="down">−</button><span id="speed">0</span><small>KM/H</small><span id="gear">A1</span><button id="rev">R</button><button hidden id="up">+</button></footer>
+<aside id="pedals"><button id="brake">BRAKE</button><button id="gas">GAS</button></aside>
+<script type="module">
+import * as T from '../vendor/three.module.js';
+import {zones,zone} from './route.mjs';
+import {build} from './landscape.mjs';
+import {drive,spawn,surface,tick} from './physics.mjs';
+const $=id=>document.getElementById(id);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.08,4500);
+const renderer=new T.WebGLRenderer({antialias:true});
+document.body.append(renderer.domElement);
+function resize(){
+ renderer.setPixelRatio(devicePixelRatio);renderer.setSize(innerWidth,innerHeight,false);
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+}
+resize();addEventListener('resize',resize);
+scene.background=new T.Color(0xb9d8eb);scene.fog=new T.FogExp2(0xc4dded,.00076);
+scene.add(new T.HemisphereLight(0xf2faff,0xc2afa0,1.75));
+const sun=new T.DirectionalLight(0xffefcd,2.05);sun.position.set(-4,5,-2);scene.add(sun);
+const world=surface(build(scene));
+for(const [s,name] of zones)$('area').add(new Option(name,s));
+let car=spawn(world),manual=false,paused=false,previous=0,timeBank=0,notice=0;
+const holds=new Map();
+function held(id){return [...holds.values()].includes(id)}
+function clear(){holds.clear();document.querySelectorAll('aside button').forEach(b=>b.classList.remove('on'))}
+function press(code,id){
+ if(paused)return;
+ holds.set(code,id);$(id).classList.add('on');
+}
+function release(code){
+ const id=holds.get(code);holds.delete(code);
+ if(id&&!held(id))$(id).classList.remove('on');
+}
+for(const b of document.querySelectorAll('aside button')){
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,b.id)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>release(e.pointerId);
+ b.oncontextmenu=e=>e.preventDefault();
+}
+function stop(value){clear();paused=value;timeBank=0;$('pause').textContent=paused?'ต่อ':'หยุด'}
+$('pause').onclick=()=>stop(!paused);
+$('area').onchange=e=>{car=spawn(world,Number(e.target.value));stop(false)};
+$('reset').onclick=()=>{car=spawn(world,car.s);stop(false)};
+$('trans').onclick=()=>{
+ manual=!manual;$('trans').textContent=manual?'MAN':'AUTO';
+ $('up').hidden=$('down').hidden=!manual;
+};
+$('rev').onclick=()=>{
+ if(Math.hypot(car.vx,car.vz)>.5){notice=performance.now()+1400;return}
+ car.gear=car.gear===-1?1:-1;
+};
+for(const [id,step] of [['down',-1],['up',1]])$(id).onclick=()=>{
+ if(manual&&car.gear>0)car.gear=Math.max(1,Math.min(6,car.gear+step));
+};
+const bindings={KeyW:'gas',KeyS:'brake',KeyA:'left',KeyD:'right',ArrowUp:'gas',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right'};
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;
+ const id=bindings[e.code];
+ if(id){e.preventDefault();if(!e.repeat)press(e.code,id);return}
+ const cmd={KeyR:'rev',KeyQ:'down',KeyE:'up',KeyM:'trans',Escape:'pause',KeyX:'reset'}[e.code];
+ if(cmd&&!e.repeat)$(cmd).click();
+});
+addEventListener('keyup',e=>release(e.code));
+addEventListener('blur',()=>stop(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(true)});
+// Curved bonnet in camera space gives the driver a fixed reference in bends.
+scene.add(camera);
+const hood=new T.Group();
+camera.add(hood);
+function panel(lo,hi,colour,lift=0){
+ const vertices=[],faces=[];
+ for(let j=0;j<=12;j++)for(let i=0;i<=36;i++){
+  const u=j/12,x=lo+(hi-lo)*i/36,k=vertices.length/3;
+  vertices.push(x,-.294-.11*u-.085*x*x+.014*Math.exp(-((Math.abs(x)-.65)**2)/.004)+lift,
+    -.38-u*(.87-.18*x*x));
+  if(i&&j)faces.push(k-38,k-37,k,k-38,k,k-1);
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(faces);g.computeVertexNormals();
+ hood.add(new T.Mesh(g,new T.MeshPhongMaterial({color:colour,specular:0x778da7,shininess:36})));
+}
+panel(-1,1,0x142438);panel(-.49,-.43,0xffc82e,.002);panel(-.42,-.40,0xffc82e,.002);
+function draw(now){
+ const f=Math.cos(car.yaw),g=Math.sin(car.yaw),sign=car.gear<0?-1:1;
+ hood.visible=sign>0;
+ camera.position.set(car.x,car.y+1.35,car.z);
+ camera.up.set(0,1,0);
+ camera.lookAt(car.x+f*sign,camera.position.y+Math.tan(car.pitch*.85)*sign-.07,car.z+g*sign);
+ camera.rotateZ(car.roll*sign);
+ renderer.render(scene,camera);
+ $('area').selectedIndex=zone(car.s);
+ $('point').textContent=(car.s/1000).toFixed(2)+' km　·　'+Math.round(car.y)+' m　·　'+(car.paved===4?'ROAD':'GRASS');
+ $('speed').textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6);
+ $('gear').textContent=sign<0?'R':(manual?'M':'A')+car.gear;
+ $('rev').textContent=sign<0?'D':'R';
+ $('msg').textContent=paused?'หยุดชั่วคราว':now<notice?'หยุดรถก่อนเปลี่ยนทิศ':car.hit?'ชนแนวกั้น':sign<0?'กล้องหลัง · R':'';
+}
+renderer.setAnimationLoop(now=>{
+ const dt=Math.min(.1,(now-previous)/1000);previous=now;
+ if(!paused){
+  timeBank+=dt;
+  const input={gas:held('gas'),brake:held('brake'),steer:Number(held('right'))-Number(held('left')),manual};
+  while(timeBank>=tick){drive(car,world,input);timeBank-=tick}
+ }
+ draw(now);
+});
+</script></html>
